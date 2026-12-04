@@ -1,0 +1,26 @@
+theme = Catppuccin Mocha
+
+adjust-cursor-thickness = 2
+cursor-style = block
+custom-shader = cursor_blaze.glsl
+
+macos-icon = xray
+macos-option-as-alt = true
+# macos-titlebar-proxy-icon = hidden
+# macos-titlebar-style = tabs
+
+quick-terminal-animation-duration = 0
+
+window-padding-balance = true
+window-padding-x = 14
+window-padding-y = 14,7
+window-title-font-family = Departure Mono
+
+keybind = global:super+shift+grave_accent=toggle_quick_terminal
+keybind = shift+enter=text:\n
+
+# Manual recovery when a killed TUI leaves mouse/focus reporting on.
+# toggle_mouse_reporting suppresses reports without clearing the mode; reset
+# clears terminal state outright. Both also live in the command palette.
+keybind = super+shift+m=toggle_mouse_reporting
+keybind = super+shift+r=reset

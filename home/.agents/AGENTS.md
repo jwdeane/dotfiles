@@ -1,0 +1,5 @@
+When reporting information, be extremely concise; sacrifice grammar for concision.
+
+For file transfers, prefer rsync over mv/cp when resumability, verification, or safe recovery from interruption matters—especially across filesystems. Always show transfer progress.
+
+For work on another Tailscale node, distinguish Rex app clients from Rex servers: commands run on the selected Rex server, not necessarily the machine hosting a connected app. Discover hosts with `rex hosts list --json`; confirm the destination with `rex -S <host-or-endpoint> whoami --json`. Use the target's Rex server endpoint (often its Tailscale Serve HTTPS URL), not an assumed SSH alias. If remote session selection is ambiguous, create a dedicated session with `rex -S <target> new <task-label> --json`, then run commands in that session; capture output and verify results. For transfers, prefer rsync with progress when supported; otherwise use a suitable Rex-mediated transfer and verify with a checksum. Afterward, clean up every Rex session/window created for the task, without touching pre-existing sessions; verify the created session is gone.

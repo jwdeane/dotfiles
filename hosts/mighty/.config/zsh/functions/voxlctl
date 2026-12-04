@@ -1,0 +1,58 @@
+# voxlctl - Manage the local voxl remote desktop stream in Rex with caffeinate
+#
+# Usage:
+#   voxlctl {start|stop|restart|logs|status}
+voxlctl() {
+  local voxl_bin="${VOXL_BIN:-$HOME/.cargo/bin/voxl}"
+  local host="${VOXL_HOST:-}"
+
+  case "${1:-status}" in
+    start)
+      if [[ -z "$host" ]]; then
+        if ! command -v tailscale >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+          echo "voxlctl: set VOXL_HOST or install tailscale and jq" >&2
+          return 1
+        fi
+        host="$(tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty' | sed 's/\.$//')"
+      fi
+      if [[ -z "$host" ]]; then
+        echo "voxlctl: unable to determine Tailscale DNSName (set VOXL_HOST)" >&2
+        return 1
+      fi
+      if rex ls --json | grep -Eq '"label":[[:space:]]*"voxl"'; then
+        echo "voxl session is already running"
+        return 0
+      fi
+      rex new voxl --keep-open --shell=none -- \
+        caffeinate -di "$voxl_bin" \
+        --port=6901 \
+        --allowed-hosts "$host" \
+        --enable-basic-auth=false &&
+        echo "https://${host}/"
+      ;;
+    stop)
+      if ! rex ls --json | grep -Eq '"label":[[:space:]]*"voxl"'; then
+        echo "voxl session is not running"
+        return 0
+      fi
+      rex kill voxl
+      ;;
+    restart)
+      voxlctl stop && sleep 0.2 && voxlctl start
+      ;;
+    logs)
+      rex capture -s voxl --trim
+      ;;
+    status)
+      rex ls | grep -E '^(LABEL|voxl([[:space:]]|$))' || true
+      pmset -g assertions | grep -A1 "on behalf of '${voxl_bin}'" || true
+      ;;
+    -h|--help)
+      echo "usage: voxlctl {start|stop|restart|logs|status}"
+      ;;
+    *)
+      echo "usage: voxlctl {start|stop|restart|logs|status}" >&2
+      return 1
+      ;;
+  esac
+}

@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "bro": {
+      "source": "dmmulroy/.dotfiles",
+      "commit": "b20510f297db5b0e91738f8a94220f8fd26bab72",
+      "sourceType": "github",
+      "skillPath": "home/.agents/skills/bro/SKILL.md",
+      "computedHash": "f20a76d629ff552e85205507bcab051cc33667943f2c5bb5879b0475f26c7429"
+    }
+  }
+}

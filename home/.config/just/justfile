@@ -1,0 +1,30 @@
+# Global justfile
+# Available from anywhere via 'just --global' or alias 'j'
+
+# Show available recipes
+_default:
+    @just -g --list
+
+gimme-ec2 profile region=env("AWS_REGION", "us-east-1"):
+    aws ec2 run-instances \
+      --profile {{ profile }} \
+      --region {{ region }} \
+      --instance-type t4g.nano \
+      --image-id "$(aws ssm get-parameters --profile {{ profile }} --names \
+        /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64 \
+        --region {{ region }} \
+        --query 'Parameters[0].Value' --output text)" \
+      --instance-market-options 'MarketType=spot,SpotOptions={SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}' \
+      --count 1 \
+      --no-associate-public-ip-address \
+      --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=destroyme}]'
+
+# Remove silence from audio file using ffmpeg
+remove-silence input_file:
+    # Source: https://news.ycombinator.com/item?id=44378345
+    @echo "Removing silence from {{ input_file }}..."
+    @ffmpeg -i "{{ input_file }}" \
+        -af "silenceremove=start_periods=1:start_duration=0:start_threshold=-50dB:\
+                           stop_periods=-1:stop_duration=0.02:stop_threshold=-50dB,\
+                           apad=pad_dur=0.02" \
+        -c:a aac -b:a 128k "{{ without_extension(input_file) }}_no_silence.m4a" -y

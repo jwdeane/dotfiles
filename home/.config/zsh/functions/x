@@ -1,0 +1,13 @@
+x() {
+  local root="${X_ROOT:-$HOME/scripts}"
+  local script="$1"
+  shift
+
+  local script_path="$root/$script"
+  if [[ ! -f "$script_path" ]]; then
+    echo "x: '$script' not found in $root" >&2
+    return 1
+  fi
+
+  "$script_path" "$@"
+}

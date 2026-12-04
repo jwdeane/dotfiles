@@ -1,0 +1,29 @@
+# Treat -g/--global from any directory as ~ scope so ~/skills-lock.json
+# tracks global skills and stays symlinked to ~/.dotfiles/home/skills-lock.json.
+local is_global=0
+local -a args=()
+local arg
+for arg in "$@"; do
+  case "$arg" in
+    -g|--global) is_global=1 ;;
+    *) args+=("$arg") ;;
+  esac
+done
+
+local rc
+if (( is_global )); then
+  (cd "$HOME" && command skills "${args[@]}")
+  rc=$?
+else
+  command skills "$@"
+  rc=$?
+fi
+
+if (( is_global )) || [[ "$PWD" == "$HOME" ]]; then
+  if [[ ! -L "$HOME/skills-lock.json" && -f "$HOME/skills-lock.json" && -d "$HOME/.dotfiles/home" ]]; then
+    cp "$HOME/skills-lock.json" "$HOME/.dotfiles/home/skills-lock.json"
+    ln -sfn "$HOME/.dotfiles/home/skills-lock.json" "$HOME/skills-lock.json"
+  fi
+fi
+
+return $rc

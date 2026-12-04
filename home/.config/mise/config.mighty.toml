@@ -1,0 +1,16 @@
+# Host overlay for `mighty` (loaded automatically when MISE_ENV=mighty).
+# Deploys hosts/mighty/ (voxlctl);
+# ~/Library/LaunchAgents/com.ampcode.orb-provider.plist is left running untouched.
+
+[bootstrap]
+dotfile_groups = ["home", "packages", "mighty"]
+
+[dotfile_groups.mighty]
+root = "hosts/mighty"
+target = "~"
+mode = "symlink-each"
+exclude = ["README.md", ".DS_Store"]
+
+[tasks."mighty:voxl-setup"]
+description = "Install voxl-server 0.4.0 and configure Tailscale Serve '/' -> :6901 on mighty"
+run = "~/.dotfiles/scripts/mighty-voxl.sh"

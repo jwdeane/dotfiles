@@ -1,0 +1,103 @@
+# Canonical global mise configuration.
+# Deployed via symlink at ~/.config/mise/config.toml from ~/.dotfiles.
+
+[settings]
+self_update.auto = true
+
+[bootstrap]
+dotfile_groups = ["home", "packages"]
+
+# Runtime secrets injected into Tera templates on `mise dot apply` (e.g. via fnox
+# or `mise dot apply --prompt-secrets`). Never commit plaintext values here.
+[bootstrap.secrets]
+git_name = "GIT_USER_NAME"
+git_email = "GIT_USER_EMAIL"
+git_signing_key = "GIT_SIGNING_KEY"
+
+[dotfile_groups.home]
+root = "home"
+target = "~"
+mode = "symlink-each"
+exclude = [
+  ".DS_Store",
+  "**/.gitkeep",
+  ".agents/skills",
+  ".agents/skills/**",
+  ".config/git/config",
+  ".config/zed/settings.json",
+]
+
+[dotfile_groups.packages]
+root = "packages"
+target = "~/.config/mise/conf.d"
+mode = "symlink-each"
+exclude = [".DS_Store"]
+
+# Custom skills: dir-symlinked per skill (Codex requires dir symlinks, not file symlinks;
+# Claude Code does not read ~/.agents/skills natively).
+[dotfiles]
+"~/.agents/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
+"~/.claude/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
+"~/.commandcode/skills" = { source = "~/.agents/skills", mode = "symlink" }
+
+# Rendered templates (populated from [bootstrap.secrets] via fnox or --prompt-secrets)
+"~/.config/git/config" = { source = "~/.dotfiles/templates/git-config.tera", mode = "template" }
+
+# Partial JSON/JSONC merges: enforce only shared settings while leaving runtime state
+# (hooks, model prefs, Zed ssh_connections) strictly local and unmanaged.
+"~/.claude/settings.json/dotfiles" = { source = "~/.dotfiles/merge/claude-settings.json", merge = true }
+"~/.config/zed/settings.json/dotfiles" = { source = "~/.dotfiles/merge/zed-settings.json", merge = true, format = "jsonc" }
+
+[bootstrap.repos]
+"~/.config/bat/syntaxes/just_sublime" = { url = "https://github.com/nk9/just_sublime.git" }
+
+[tasks."dot:status"]
+description = "Show dotfiles git status and mise dot/package status"
+run = """
+git -C ~/.dotfiles status -sb
+echo ""
+mise dot status
+"""
+
+[tasks."dot:diff"]
+description = "Preview pending dotfile changes"
+run = "mise dot diff"
+
+[tasks."dot:apply"]
+description = "Deploy dotfiles and prune stale group symlinks"
+run = "mise dot apply --prune"
+
+[tasks."dot:packages"]
+description = "Apply declared Homebrew packages, casks, tap casks, and mise tools"
+run = """
+mise bootstrap packages apply -y
+for cask in anomalyco/tap/hex nkzw-tech/tap/codiff; do
+  brew list --cask "${cask##*/}" >/dev/null 2>&1 || brew install --cask "$cask"
+done
+mise install
+"""
+
+[tasks."dot:skills"]
+description = "Restore public agent skills from ~/skills-lock.json"
+run = """
+cd ~ && skills install
+if [ ! -L "$HOME/skills-lock.json" ] && [ -f "$HOME/skills-lock.json" ]; then
+  cp "$HOME/skills-lock.json" "$HOME/.dotfiles/home/skills-lock.json"
+  ln -sfn "$HOME/.dotfiles/home/skills-lock.json" "$HOME/skills-lock.json"
+fi
+"""
+
+[tasks."dot:audit"]
+description = "Run secret scanning and shell lint/format checks via hk"
+run = "cd ~/.dotfiles && hk check"
+
+[tasks."dot:hooks"]
+description = "Install hk pre-commit and pre-push git hooks"
+run = "cd ~/.dotfiles && hk install"
+
+[tasks."dot:doctor"]
+description = "Validate mise config, loaded fragments, and repo health"
+run = """
+mise config ls
+mise doctor
+"""

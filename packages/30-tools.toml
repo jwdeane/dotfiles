@@ -1,0 +1,17 @@
+# Language runtimes and developer CLIs managed by mise.
+
+[tools]
+bun = "latest"
+deno = "latest"
+fnox = "latest"
+go = "latest"
+herdr = "latest"
+hk = "latest"
+node = "lts"
+"npm:cf" = "latest"
+"npm:skills" = "latest"
+pkl = "latest"
+pnpm = "12"
+ruff = "latest"
+terraform = "1"
+uv = "latest"

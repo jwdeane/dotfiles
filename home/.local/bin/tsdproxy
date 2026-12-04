@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Create a Tailscale auth key and store it in 1Password
+# Usage: tsdproxy [--tags TAG1,TAG2] [--expiry SECONDS] [--reusable true|false] [--print-key]
+
+TAILNET="${TAILNET:-}"
+TAGS="${TAGS:-tag:docker}"
+EXPIRY="${EXPIRY:-2592000}" # 30 days default
+REUSABLE="${REUSABLE:-true}"
+OP_TOKEN_REF="${TSDPROXY_OP_TOKEN:-}"
+OP_DEST_ITEM="${TSDPROXY_OP_DEST:-}"
+PRINT_KEY=false
+
+show_help() {
+	cat <<'EOF'
+Usage: tsdproxy [OPTIONS]
+
+Create a Tailscale auth key and store it in 1Password.
+
+OPTIONS:
+  --tailnet TAILNET      Tailnet name (e.g., example.com) - required unless TAILNET env var set
+  --tags TAG1,TAG2       Comma-separated tags (default: tag:docker)
+  --expiry SECONDS       Key expiration in seconds (default: 2592000 = 30 days)
+  --reusable true|false  Whether key is reusable (default: true)
+  --print-key            Print the generated auth key to stdout (default: false)
+  -h, --help             Show this help message
+
+ENVIRONMENT:
+  TAILNET                Tailnet name (can be set instead of --tailnet flag)
+  TSDPROXY_OP_TOKEN      1Password secret reference for Tailscale API token (required)
+  TSDPROXY_OP_DEST       1Password target path for storing the auth key (required)
+
+PREREQUISITES:
+  1Password CLI (op) must be installed and authenticated.
+
+EXAMPLE:
+  TSDPROXY_OP_TOKEN="<vault-ref>" TSDPROXY_OP_DEST="<vault/item/field>" \
+    tsdproxy --tailnet example.com --tags tag:docker,tag:server
+EOF
+}
+
+# Parse arguments
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+	--tailnet)
+		TAILNET="$2"
+		shift 2
+		;;
+	--tags)
+		TAGS="$2"
+		shift 2
+		;;
+	--expiry)
+		EXPIRY="$2"
+		shift 2
+		;;
+	--reusable)
+		REUSABLE="$2"
+		shift 2
+		;;
+	--print-key)
+		PRINT_KEY=true
+		shift
+		;;
+	-h | --help)
+		show_help
+		exit 0
+		;;
+	*)
+		echo "Error: Unknown option $1" >&2
+		show_help
+		exit 1
+		;;
+	esac
+done
+
+# Validate required inputs
+if ! command -v op &>/dev/null; then
+	echo "Error: 1Password CLI (op) not found" >&2
+	echo "Install from: https://developer.1password.com/docs/cli/get-started/" >&2
+	exit 1
+fi
+
+if [[ -z "$OP_TOKEN_REF" ]]; then
+	echo "Error: TSDPROXY_OP_TOKEN env var not set" >&2
+	exit 1
+fi
+
+if [[ -z "$OP_DEST_ITEM" ]]; then
+	echo "Error: TSDPROXY_OP_DEST env var not set" >&2
+	exit 1
+fi
+
+echo "Reading Tailscale API token from 1Password..." >&2
+TAILSCALE_API_TOKEN=$(op read "$OP_TOKEN_REF" 2>/dev/null) || {
+	echo "Error: Failed to read API token from 1Password" >&2
+	echo "Ensure the 1Password vault item exists and you have access" >&2
+	exit 1
+}
+
+if [[ -z "$TAILSCALE_API_TOKEN" ]]; then
+	echo "Error: API token is empty" >&2
+	exit 1
+fi
+
+if [[ -z "$TAILNET" ]]; then
+	echo "Error: TAILNET not set (use --tailnet flag or TAILNET env var)" >&2
+	show_help
+	exit 1
+fi
+
+# Build tags JSON array
+IFS=',' read -ra TAG_ARRAY <<<"$TAGS"
+TAGS_JSON="["
+for tag in "${TAG_ARRAY[@]}"; do
+	tag="${tag// /}" # trim whitespace
+	TAGS_JSON+="\"$tag\","
+done
+TAGS_JSON="${TAGS_JSON%,}]" # remove trailing comma
+
+echo "Creating Tailscale auth key for tailnet: $TAILNET" >&2
+echo "  Tags: $TAGS" >&2
+echo "  Expiry: $EXPIRY seconds" >&2
+echo "  Reusable: $REUSABLE" >&2
+
+# Call Tailscale API (pass credentials via stdin so the token stays out of argv)
+RESPONSE=$(printf 'user = "%s:"\n' "$TAILSCALE_API_TOKEN" | curl -s -K - \
+	-X POST "https://api.tailscale.com/api/v2/tailnet/${TAILNET}/keys" \
+	-H "Content-Type: application/json" \
+	-d "{
+    \"capabilities\": {
+      \"devices\": {
+        \"create\": {
+          \"reusable\": ${REUSABLE},
+          \"ephemeral\": false,
+          \"tags\": ${TAGS_JSON}
+        }
+      }
+    },
+    \"expirySeconds\": ${EXPIRY}
+  }")
+
+# Check for API errors
+if echo "$RESPONSE" | grep -q '"error"'; then
+	ERROR=$(echo "$RESPONSE" | grep -o '"error":"[^"]*"' | cut -d'"' -f4)
+	echo "Error: Tailscale API returned error: $ERROR" >&2
+	exit 1
+fi
+
+# Extract auth key from response
+AUTH_KEY=$(echo "$RESPONSE" | grep -o '"key":"[^"]*"' | cut -d'"' -f4)
+
+if [[ -z "$AUTH_KEY" ]]; then
+	echo "Error: Failed to extract auth key from API response" >&2
+	exit 1
+fi
+
+# Store in 1Password
+echo "Storing auth key in 1Password..." >&2
+printf '%s' "$AUTH_KEY" | op secret set "$OP_DEST_ITEM" --password-stdin
+
+echo "✓ Auth key created and stored in 1Password" >&2
+if [[ "$PRINT_KEY" == true ]]; then
+	echo "$AUTH_KEY"
+fi

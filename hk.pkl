@@ -1,0 +1,53 @@
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
+
+local shfmt_step = (Builtins.shfmt) {
+  match_any = null
+  glob = List("install.sh", "scripts/*.sh")
+}
+
+local shellcheck_step = (Builtins.shellcheck) {
+  match_any = null
+  glob = List("install.sh", "scripts/*.sh")
+}
+
+local gitleaks_staged = (Builtins.gitleaks) {
+  scan = "staged"
+}
+
+local gitleaks_commits = (Builtins.gitleaks) {
+  scan = "commits"
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps {
+      ["shfmt"] = shfmt_step
+      ["shellcheck"] = shellcheck_step
+      ["gitleaks"] = gitleaks_staged
+    }
+  }
+
+  ["pre-push"] {
+    steps {
+      ["gitleaks"] = gitleaks_commits
+    }
+  }
+
+  ["check"] {
+    steps {
+      ["shfmt"] = shfmt_step
+      ["shellcheck"] = shellcheck_step
+      ["gitleaks"] = Builtins.gitleaks
+    }
+  }
+
+  ["fix"] {
+    fix = true
+    steps {
+      ["shfmt"] = shfmt_step
+    }
+  }
+}
