@@ -78,7 +78,7 @@ mise install
 """
 
 [tasks."dot:rex"]
-description = "Apply Rex app preferences (skip onboarding, theme, font, density)"
+description = "Apply Rex app preferences (skip onboarding, Remote Control, theme, font, density)"
 run = "~/.dotfiles/scripts/rex-defaults.sh"
 
 [tasks."dot:skills"]

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Rex app preferences: skip first-run onboarding and apply shared appearance.
+# Rex app preferences: skip first-run onboarding, allow Remote Control, and
+# apply shared appearance.
 #
 # Usage: rex-defaults.sh [DOMAIN]
 #   DOMAIN defaults to com.superlogical.rex (current user). Pass a plist path
@@ -12,6 +13,9 @@ domain="${1:-com.superlogical.rex}"
 w() { defaults write "$domain" "$@"; }
 
 w Onboarding.firstRun -string not-needed
+# Remote Control: accept actions from the rex CLI (e.g. rex -C <client> do
+# client.host.add), from this user or over the tailnet as Rex already allows.
+w rex.client.remoteControl -bool true
 w Workspace.activityGrouping -string priority
 w Workspace.activityGroupingResetToPriority -bool true
 w Workspace.appIcon -string default
