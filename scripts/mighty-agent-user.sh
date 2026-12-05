@@ -349,7 +349,7 @@ Complete. On next reboot mighty auto-logs in '${AGENT_USER}' and streams at http
   - Rex serves over its own Tailscale node '${REX_TS_HOSTNAME}' at login (log:
     ~${AGENT_USER}/Library/Logs/rex-tailscale.log). Without an auth key, sign in once
     as '${AGENT_USER}': rex server tailscale login. Then point your Rex host at it:
-    rex hosts edit mighty --endpoint <${REX_TS_HOSTNAME} MagicDNS name>
+    rex hosts add mighty-${AGENT_USER} https://<${REX_TS_HOSTNAME} MagicDNS name>
 EOF
 else
 	echo "Not complete: re-run after FileVault decryption finishes (fdesetup status)."

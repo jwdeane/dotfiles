@@ -11,14 +11,14 @@
 #
 # Env: MIGHTY_SSH_HOST (mighty), MIGHTY_REMOTE_TASK (mighty:agent-user:fnox),
 #      MIGHTY_REX_TS_TAG (tag:rex), MIGHTY_REX_HOSTNAME (mighty-agent-rex),
-#      MIGHTY_REX_LABEL (mighty: the `rex hosts` label to point at the node)
+#      MIGHTY_REX_LABEL (mighty-agent: the `rex hosts` label, <machine>-<user>)
 set -euo pipefail
 
 host="${MIGHTY_SSH_HOST:-mighty}"
 task="${MIGHTY_REMOTE_TASK:-mighty:agent-user:fnox}"
 tag="${MIGHTY_REX_TS_TAG:-tag:rex}"
 rex_name="${MIGHTY_REX_HOSTNAME:-mighty-agent-rex}"
-label="${MIGHTY_REX_LABEL:-mighty}"
+label="${MIGHTY_REX_LABEL:-mighty-${MIGHTY_AGENT_USER:-agent}}"
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 
 die() {
@@ -53,7 +53,7 @@ ssh -t "$host" "exec zsh -lic 'MIGHTY_REX_TS_AUTHKEY_FILE=${remote_key} mise run
 # --- 5. reach the agent's Rex -----------------------------------------------------
 suffix="$(tailscale status --json | jq -r '.MagicDNSSuffix // empty')"
 [[ -n "$suffix" ]] || die "Can't read the MagicDNS suffix (is Tailscale up here?)"
-endpoint="${rex_name}.${suffix}"
+endpoint="https://${rex_name}.${suffix}"
 echo "Waiting for ${endpoint} (agent logged in? enrollment runs at its login)..."
 for _ in $(seq 40); do
 	if rex --timeout 5s -S "$endpoint" whoami >/dev/null 2>&1; then
