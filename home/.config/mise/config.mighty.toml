@@ -22,7 +22,7 @@ description = "Install voxl-server 0.4.0 and configure Tailscale Serve '/' -> :6
 run = "~/.dotfiles/scripts/mighty-voxl.sh"
 
 [tasks."mighty:agent-user"]
-description = "Hands-off remote-work standard user (default 'agent'): prefs, voxl LaunchAgent, no LAN, no sleep, FileVault off + auto-login (re-run until complete)"
+description = "Hands-off remote-work standard user (default 'agent'): prefs, voxl LaunchAgent, no LAN (bar SSH fallback), no sleep, FileVault off + auto-login (re-run until complete)"
 run = "~/.dotfiles/scripts/mighty-agent-user.sh"
 
 [tasks."mighty:tailscaled"]

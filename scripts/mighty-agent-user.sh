@@ -17,7 +17,8 @@
 #     only Tailscale-SSH to servers (gubbins D35), and the agent's Rex node is
 #     tag:rex, which initiates nothing
 #   - pf refuses the agent's TCP to LAN addresses, so it can't go around the
-#     tailnet (LaunchDaemon dev.dotfiles.agent-lan, reloaded if pf drops it)
+#     tailnet (LaunchDaemon dev.dotfiles.agent-lan, reloaded if pf drops it),
+#     except SSH to the hosts in MIGHTY_AGENT_LAN_SSH (below)
 #
 # Not automatable (verified in a Lume VM, macOS 27): one console session as the
 # new user to dismiss the "Sign in to your Apple Account" Setup Assistant and
@@ -37,6 +38,12 @@
 # (consumed; mighty-agent-user-remote.sh mints and hands one over), else
 # prompted (blank = sign in later). It is staged 0600 in the agent's home and
 # deleted once used. Node name: MIGHTY_REX_HOSTNAME.
+#
+# LAN SSH fallback for when Tailscale is down (e.g. servers' poweroff accounts):
+# MIGHTY_AGENT_LAN_SSH lists LAN addresses the agent may still reach on tcp:22.
+# Their host keys are copied from your known_hosts into the agent's (else
+# ssh-keyscan, trust on first use). MIGHTY_AGENT_SSH_KEY_FROM, a private key
+# file of yours, is copied to ~agent/.ssh/ under the same name.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -319,7 +326,7 @@ if sudo launchctl print "gui/${AGENT_UID}" >/dev/null 2>&1; then
 	sudo launchctl bootstrap "gui/${AGENT_UID}" "$rex_plist"
 fi
 
-# --- no LAN for the agent ------------------------------------------------------
+# --- no LAN for the agent (except SSH to MIGHTY_AGENT_LAN_SSH) ------------------
 # pf matches sockets by local user. TCP to LAN and link-local addresses is
 # refused for the agent (including this Mac's own LAN address); UDP stays open
 # for DNS and direct WireGuard paths of its Rex node; the tailnet (100.64/10)
@@ -328,13 +335,21 @@ fi
 LAN_LABEL="dev.dotfiles.agent-lan"
 LAN_ANCHOR="com.apple/250.dotfiles.agent-lan"
 LAN_LOADER="${LIBEXEC}/agent-lan"
-echo "Blocking '${AGENT_USER}' from LAN TCP..."
+read -ra LAN_SSH <<<"${MIGHTY_AGENT_LAN_SSH:-}"
+lan_pass=""
+if ((${#LAN_SSH[@]})); then
+	lan_pass="pass out quick proto tcp to { ${LAN_SSH[*]} } port 22 user ${AGENT_UID}"
+	echo "Blocking '${AGENT_USER}' from LAN TCP, except SSH to ${LAN_SSH[*]}..."
+else
+	echo "Blocking '${AGENT_USER}' from LAN TCP..."
+fi
 sudo tee "$LAN_LOADER" >/dev/null <<EOF
 #!/bin/sh
 # Load the agent's LAN block into pf anchor ${LAN_ANCHOR} if missing, and keep
 # pf enabled (LaunchDaemon ${LAN_LABEL}, from mighty-agent-user.sh). --force reloads.
 if [ "\$1" = --force ] || [ -z "\$(/sbin/pfctl -a ${LAN_ANCHOR} -s rules 2>/dev/null)" ]; then
 	/sbin/pfctl -a ${LAN_ANCHOR} -f - 2>&1 <<'RULES' | grep -v -e ALTQ -e 'flushing of rules' -e 'startup' -e pf.conf -e '^$'
+${lan_pass}
 block return out quick proto tcp to { 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fc00::/7 fe80::/10 } user ${AGENT_UID}
 RULES
 fi
@@ -379,6 +394,47 @@ if [[ -n "$lan_ip" ]] && /usr/bin/nc -z -G 3 "$lan_ip" 22 >/dev/null 2>&1; then
 		echo "  ok: '${AGENT_USER}' refused on ${lan_ip}:22"
 	fi
 fi
+for h in "${LAN_SSH[@]}"; do
+	if sudo -u "$AGENT_USER" /usr/bin/nc -z -G 3 "$h" 22 >/dev/null 2>&1; then
+		echo "  ok: '${AGENT_USER}' reaches ${h}:22"
+	else
+		echo "  WARNING: '${AGENT_USER}' can't reach ${h}:22" >&2
+	fi
+done
+
+# --- LAN SSH key and host keys -------------------------------------------------
+ssh_dir="${AGENT_HOME}/.ssh"
+key_from="${MIGHTY_AGENT_SSH_KEY_FROM:-}"
+if ((${#LAN_SSH[@]})) || [[ -n "$key_from" ]]; then
+	sudo install -d -m 700 -o "$AGENT_UID" -g "$AGENT_GID" "$ssh_dir"
+fi
+if [[ -n "$key_from" ]]; then
+	[[ -f "$key_from" ]] || {
+		echo "MIGHTY_AGENT_SSH_KEY_FROM: no such file: ${key_from}" >&2
+		exit 1
+	}
+	key_dest="${ssh_dir}/$(basename "$key_from")"
+	sudo install -m 600 -o "$AGENT_UID" -g "$AGENT_GID" "$key_from" "$key_dest"
+	ssh-keygen -y -f "$key_from" | sudo tee "${key_dest}.pub" >/dev/null
+	sudo chown "${AGENT_UID}:${AGENT_GID}" "${key_dest}.pub"
+	echo "Installed '${AGENT_USER}' SSH key ${key_dest} ($(ssh-keygen -lf "${key_dest}.pub" | awk '{print $2}'))"
+fi
+known="${ssh_dir}/known_hosts"
+for h in "${LAN_SSH[@]}"; do
+	sudo test -f "$known" && sudo ssh-keygen -F "$h" -f "$known" >/dev/null 2>&1 && continue
+	entry="$(ssh-keygen -F "$h" -f "${HOME}/.ssh/known_hosts" 2>/dev/null | grep -v '^#' || true)"
+	if [[ -z "$entry" ]]; then
+		entry="$(ssh-keyscan -T 5 "$h" 2>/dev/null || true)"
+		[[ -n "$entry" ]] && echo "  ${h}: host key from ssh-keyscan (trust on first use)"
+	fi
+	if [[ -n "$entry" ]]; then
+		printf '%s\n' "$entry" | sudo tee -a "$known" >/dev/null
+		sudo chown "${AGENT_UID}:${AGENT_GID}" "$known"
+		sudo chmod 644 "$known"
+	else
+		echo "  WARNING: no host key for ${h}" >&2
+	fi
+done
 
 echo "Disabling system and display sleep..."
 sudo pmset -a sleep 0 displaysleep 0 disksleep 0 autorestart 1

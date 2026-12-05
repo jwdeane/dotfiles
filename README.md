@@ -51,6 +51,7 @@ Shell aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 - `agent` is a standard user (no `sudo`), and your home on `mighty` is made `0700`.
 - `mighty`'s tailnet node is the agent host (`tag:agent-host`, tailnet policy in gubbins, D35): from `mighty`, anyone can only Tailscale-SSH to the servers (`tag:deploy-target`) as root, the same as an Amp orb. Your other devices still reach `mighty`. The agent's Rex node (`tag:rex`) initiates nothing.
 - A per-user pf rule (LaunchDaemon `dev.dotfiles.agent-lan`) refuses `agent`'s TCP to LAN addresses, so it can't go around the tailnet. Your own LAN SSH from `mighty` is unaffected; tailnet admin of other devices happens from mair.
+- The one LAN exception is the fallback if Tailscale is down: SSH to the hosts in `MIGHTY_AGENT_LAN_SSH`, with a key copied from `MIGHTY_AGENT_SSH_KEY_FROM` (both set in the private overlay). On the homelab servers that key only powers off.
 
 ### Initial setup (on `mighty`)
 
