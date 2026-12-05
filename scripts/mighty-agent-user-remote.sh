@@ -62,7 +62,14 @@ for _ in $(seq 40); do
 		else
 			rex hosts add "$label" "$endpoint"
 		fi
-		echo "Rex host '${label}' -> ${endpoint}"
+		# The Rex app keeps its own server list and can write the old endpoint
+		# back over the CLI's edit, so check it stuck.
+		if rex hosts list --json | jq -e --arg l "$label" --arg e "$endpoint" \
+			'any(.hosts[]?; (.host.label // "" | ascii_downcase) == ($l | ascii_downcase) and any(.host.endpoints[]?; . == $e))' >/dev/null; then
+			echo "Rex host '${label}' -> ${endpoint}"
+		else
+			echo "Rex host '${label}' didn't keep ${endpoint} (the Rex app's server list overrides it): change its address in the Rex app." >&2
+		fi
 		exit 0
 	fi
 	sleep 3
