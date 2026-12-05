@@ -61,11 +61,11 @@ mise dot status
 
 [tasks."dot:diff"]
 description = "Preview pending dotfile changes"
-run = "mise dot diff"
+run = "fnox exec -- mise dot diff"
 
 [tasks."dot:apply"]
 description = "Deploy dotfiles and prune stale group symlinks"
-run = "mise dot apply --prune"
+run = "fnox exec -- mise dot apply --prune"
 
 [tasks."dot:packages"]
 description = "Apply declared Homebrew packages, casks, tap casks, and mise tools"
