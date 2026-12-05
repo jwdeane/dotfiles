@@ -126,6 +126,9 @@ sudo defaults delete "${prefs}/com.apple.loginwindow" MiniBuddyLaunch 2>/dev/nul
 # Don't reopen windows at login: otherwise any app open at reboot (incl. a stray
 # Setup Assistant) is relaunched in front of the stream.
 sudo defaults write "${prefs}/com.apple.loginwindow" TALLogoutSavesState -bool false
+
+# Rex: skip first-run onboarding, shared appearance (same as `mise run dot:rex`).
+sudo "$(dirname "$0")/rex-defaults.sh" "${prefs}/com.superlogical.rex"
 sudo defaults write "${prefs}/ByHost/com.apple.loginwindow.${hw_uuid}" TALLogoutSavesState -bool false
 sudo /usr/libexec/PlistBuddy -c "Delete :TALAppsToRelaunchAtLogin" \
 	"${prefs}/ByHost/com.apple.loginwindow.${hw_uuid}.plist" 2>/dev/null || true
@@ -205,6 +208,7 @@ sudo chown -R "${AGENT_UID}:${AGENT_GID}" \
 	"${prefs}/com.apple.SetupAssistant.plist" \
 	"${prefs}/com.apple.loginwindow.plist" \
 	"${prefs}/com.apple.screensaver.plist" \
+	"${prefs}/com.superlogical.rex.plist" \
 	"${prefs}/ByHost/com.apple.screensaver.${hw_uuid}.plist" \
 	"${prefs}/ByHost/com.apple.loginwindow.${hw_uuid}.plist" \
 	"${AGENT_HOME}/Library/LaunchAgents" \

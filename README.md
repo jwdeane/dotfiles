@@ -14,7 +14,7 @@ Personal macOS dotfiles and machine bootstrap managed with [`mise`](https://mise
 ├── hosts/       # Per-host overlays (MISE_ENV=mair | mighty)
 ├── merge/       # Partial JSON/JSONC merges (e.g. ~/.claude/settings.json, ~/.config/zed/settings.json)
 ├── templates/   # Tera templates rendered from [bootstrap.secrets] (e.g. ~/.config/git/config)
-├── scripts/     # Manual setup helpers (bat-rebuild.sh, dock.sh, mighty-voxl.sh, mighty-agent-user.sh)
+├── scripts/     # Manual setup helpers (bat-rebuild.sh, dock.sh, mighty-voxl.sh, mighty-agent-user.sh, rex-defaults.sh)
 ├── hk.pkl       # Pre-commit / pre-push git hooks (shfmt, shellcheck, gitleaks)
 └── install.sh   # Fresh Apple Silicon Mac bootstrap
 ```
@@ -33,6 +33,7 @@ mise run dot:diff      # preview pending dotfile changes
 mise run dot:apply     # deploy symlinks, templates, merges, and prune stale entries
 mise run dot:packages  # apply Homebrew formulae/casks + mise tools
 mise run dot:skills    # restore public agent skills from ~/skills-lock.json
+mise run dot:rex       # apply Rex app prefs (skip onboarding, theme, font)
 mise run dot:audit     # run gitleaks + shell lint/format checks via hk
 mise run dot:hooks     # install hk pre-commit and pre-push git hooks
 mise run dot:doctor    # check loaded config fragments and mise doctor

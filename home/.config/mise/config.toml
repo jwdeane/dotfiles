@@ -77,6 +77,10 @@ done
 mise install
 """
 
+[tasks."dot:rex"]
+description = "Apply Rex app preferences (skip onboarding, theme, font, density)"
+run = "~/.dotfiles/scripts/rex-defaults.sh"
+
 [tasks."dot:skills"]
 description = "Restore public agent skills from ~/skills-lock.json"
 run = """
