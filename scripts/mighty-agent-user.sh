@@ -248,7 +248,8 @@ Complete. On next reboot mighty auto-logs in '${AGENT_USER}' and streams at http
   - Only one voxl can bind :${VOXL_PORT}: stop ${ADMIN_USER}'s stream (voxlctl stop) before rebooting.
   - One-time, as '${AGENT_USER}' at the console (vnc://): skip Apple Account sign-in
     (Other Sign-In Options -> Skip), decline FileVault, then grant ${VOXL}
-    Screen Recording + Accessibility (System Settings -> Privacy & Security).
+    Device Control and Data Access + Screen & System Audio Recording
+    (System Settings -> Privacy & Security).
 EOF
 else
 	echo "Not complete: re-run after FileVault decryption finishes (fdesetup status)."

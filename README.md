@@ -40,6 +40,33 @@ mise run dot:doctor    # check loaded config fragments and mise doctor
 
 Aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 
+## Mighty remote desktop (voxl)
+
+`mighty` streams a desktop over Tailscale using [voxl](https://crates.io/crates/voxl-server) under a dedicated `agent` user (no Apple ID or Wallet). This avoids macOS's forced screen lock (which makes voxl stream a black screen) and lets the Mac auto-login unattended after a reboot.
+
+```bash
+mise run mighty:voxl-setup   # install voxl and expose :6901 via Tailscale Serve
+voxlctl stop                 # free :6901 if running under your own user
+mise run mighty:agent-user   # create agent user, disable sleep & FileVault, set auto-login
+```
+
+If FileVault was enabled, wait for decryption (`fdesetup status`) and re-run `mise run mighty:agent-user`. See [mighty-agent-user.sh](scripts/mighty-agent-user.sh) for password env vars and details.
+
+**One-time setup after first reboot** (connect via `vnc://mighty` as `agent`):
+
+1. Skip Apple Account sign-in (**Other Sign-In Options → Skip**) and decline FileVault.
+2. In **System Settings → Privacy & Security**, grant `/usr/local/bin/voxl` **Device Control and Data Access** and **Screen & System Audio Recording**.
+
+If the permission prompt keeps repeating, pause `dev.voxl.server` while toggling access:
+
+```bash
+sudo launchctl bootout gui/$(id -u agent)/dev.voxl.server
+# grant permissions in System Settings, then restart:
+sudo launchctl bootstrap gui/$(id -u agent) ~agent/Library/LaunchAgents/dev.voxl.server.plist
+```
+
+> **Note:** Auto-login requires FileVault to be off, so the disk is not encrypted at rest.
+
 ## Notes
 
 - Live files under `~/` and `~/.config/mise/conf.d/` are symlinks into `~/.dotfiles`, so editing either side edits the repo directly.
