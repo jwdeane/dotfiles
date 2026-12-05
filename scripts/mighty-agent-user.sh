@@ -40,6 +40,8 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# Commands run as the agent inherit the cwd, and the agent can't read your home.
+cd /
 LIBEXEC="/usr/local/libexec/dotfiles"
 AGENT_USER="${MIGHTY_AGENT_USER:-agent}"
 AGENT_NAME="${MIGHTY_AGENT_FULLNAME:-$AGENT_USER}"
@@ -332,7 +334,7 @@ sudo tee "$LAN_LOADER" >/dev/null <<EOF
 # Load the agent's LAN block into pf anchor ${LAN_ANCHOR} if missing, and keep
 # pf enabled (LaunchDaemon ${LAN_LABEL}, from mighty-agent-user.sh). --force reloads.
 if [ "\$1" = --force ] || [ -z "\$(/sbin/pfctl -a ${LAN_ANCHOR} -s rules 2>/dev/null)" ]; then
-	/sbin/pfctl -a ${LAN_ANCHOR} -f - 2>&1 <<'RULES' | grep -v -e ALTQ -e 'flushing of rules' -e 'startup' -e pf.conf
+	/sbin/pfctl -a ${LAN_ANCHOR} -f - 2>&1 <<'RULES' | grep -v -e ALTQ -e 'flushing of rules' -e 'startup' -e pf.conf -e '^$'
 block return out quick proto tcp to { 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fc00::/7 fe80::/10 } user ${AGENT_UID}
 RULES
 fi
