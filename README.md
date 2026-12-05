@@ -14,7 +14,7 @@ Personal macOS dotfiles and machine bootstrap managed with [`mise`](https://mise
 ├── hosts/       # Per-host overlays (MISE_ENV=mair | mighty)
 ├── merge/       # Partial JSON/JSONC merges (e.g. ~/.claude/settings.json, ~/.config/zed/settings.json)
 ├── templates/   # Tera templates rendered from [bootstrap.secrets] (e.g. ~/.config/git/config)
-├── scripts/     # Manual setup helpers (bat-rebuild.sh, dock.sh, mighty-voxl.sh)
+├── scripts/     # Manual setup helpers (bat-rebuild.sh, dock.sh, mighty-voxl.sh, mighty-agent-user.sh)
 ├── hk.pkl       # Pre-commit / pre-push git hooks (shfmt, shellcheck, gitleaks)
 └── install.sh   # Fresh Apple Silicon Mac bootstrap
 ```

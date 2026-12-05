@@ -1,5 +1,5 @@
 # Host overlay for `mighty` (loaded automatically when MISE_ENV=mighty).
-# Deploys hosts/mighty/ (voxlctl);
+# Deploys hosts/mighty/ (voxlctl); tasks: mighty:voxl-setup, mighty:agent-user;
 # ~/Library/LaunchAgents/com.ampcode.orb-provider.plist is left running untouched.
 
 [bootstrap]
@@ -14,3 +14,7 @@ exclude = ["README.md", ".DS_Store"]
 [tasks."mighty:voxl-setup"]
 description = "Install voxl-server 0.4.0 and configure Tailscale Serve '/' -> :6901 on mighty"
 run = "~/.dotfiles/scripts/mighty-voxl.sh"
+
+[tasks."mighty:agent-user"]
+description = "Hands-off remote-work admin user (default 'agent'): prefs, voxl LaunchAgent, no sleep, FileVault off + auto-login (re-run until complete)"
+run = "~/.dotfiles/scripts/mighty-agent-user.sh"
