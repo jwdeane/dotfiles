@@ -43,7 +43,8 @@
 # MIGHTY_AGENT_LAN_SSH lists LAN addresses the agent may still reach on tcp:22.
 # Their host keys are copied from your known_hosts into the agent's (else
 # ssh-keyscan, trust on first use). MIGHTY_AGENT_SSH_KEY_FROM, a private key
-# file of yours, is copied to ~agent/.ssh/ under the same name.
+# file of yours (a leading ~/ is expanded), is copied to ~agent/.ssh/ under the
+# same name.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -405,6 +406,7 @@ done
 # --- LAN SSH key and host keys -------------------------------------------------
 ssh_dir="${AGENT_HOME}/.ssh"
 key_from="${MIGHTY_AGENT_SSH_KEY_FROM:-}"
+key_from="${key_from/#\~\//${HOME}/}"
 if ((${#LAN_SSH[@]})) || [[ -n "$key_from" ]]; then
 	sudo install -d -m 700 -o "$AGENT_UID" -g "$AGENT_GID" "$ssh_dir"
 fi
