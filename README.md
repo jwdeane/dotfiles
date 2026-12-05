@@ -64,12 +64,12 @@ mise run mighty:agent-user   # create agent user, seed prefs, disable sleep/File
 
 - **`mighty:tailscaled`** must be run locally (the tailnet drops mid-migration). It switches to the system daemon so `mighty` stays on the tailnet regardless of who is logged in, preserving routes and Serve proxy paths, and advertises `tag:agent-host`. Delete the old `mighty` node in the Tailscale admin console when prompted so the hostname stays the same.
 - **FileVault:** if FileVault was on, wait for decryption (`fdesetup status`) and re-run `mise run mighty:agent-user`.
-- **Secrets:** your admin password is always prompted, never stored. The rest (`agent` password, LAN SSH key) come from env vars, else prompts. In the private overlay, 1Password is their source: `mighty:secrets` on mair syncs them into mighty's `fnox`, and `mighty:agent-user:fnox` reads them from there, so mighty never needs 1Password.
+- **Secrets:** your admin password is always prompted, never stored. The rest (`agent` password, LAN SSH key) come from env vars, else prompts. In the private overlay, `mighty:agent-user:fnox` reads them from 1Password with `fnox` and a read-only service-account token, so no 1Password app or Touch ID is involved.
 - **No Touch ID:** the setup turns off Touch ID for `sudo` on `mighty`, whose console is the `agent` desktop, where a prompt would wait for a finger that never comes.
 
 ### Remote setup (from another Mac)
 
-Once `tailscaled` and `voxl-setup` are done, you can run or re-run the `agent` setup over SSH from another Mac with `mise run mighty:agent-user:remote` (private overlay; wraps [mighty-agent-user-remote.sh](scripts/mighty-agent-user-remote.sh)). It syncs the secrets first (`mighty:secrets`), verifies both checkouts match, mints a 15-minute single-use `tag:rex` auth key locally via [ts-authkey](home/.local/bin/ts-authkey) (so `mighty` never stores a Tailscale credential), runs `mighty:agent-user:fnox` on `mighty`, and points your `mighty-agent` Rex host at the enrolled node (`mighty-agent-rex`).
+Once `tailscaled` and `voxl-setup` are done, you can run or re-run the `agent` setup over SSH from another Mac with `mise run mighty:agent-user:remote` (private overlay; wraps [mighty-agent-user-remote.sh](scripts/mighty-agent-user-remote.sh)). It verifies both checkouts match, mints a 15-minute single-use `tag:rex` auth key locally via [ts-authkey](home/.local/bin/ts-authkey) (so `mighty` never stores a Tailscale credential), runs `mighty:agent-user:fnox` on `mighty`, and points your `mighty-agent` Rex host at the enrolled node (`mighty-agent-rex`).
 
 ### One-time setup after first reboot
 
