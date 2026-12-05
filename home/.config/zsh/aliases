@@ -27,7 +27,7 @@ alias mkdir="mkdir -pv"
 alias mv="mv -i"
 alias rm="rm -i"
 # fnox
-alias fnsync="fnox sync --provider sync-age --local-file --force"
+alias fnsync="fnox -c ~/.config/fnox/dotfiles.toml sync --provider sync-age --local-file --force"
 # git
 alias lg="lazygit"
 alias ga="git add"
