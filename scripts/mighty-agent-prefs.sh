@@ -39,11 +39,14 @@ for corner in tl tr bl br; do
 	defaults write com.apple.dock "wvous-${corner}-modifier" -int 0
 done
 
-# Fewer changing pixels to stream: no animations or translucency. This domain is
-# protected on recent macOS (may need Full Disk Access for the calling terminal).
-for key in reduceMotion reduceTransparency; do
-	defaults write com.apple.universalaccess "$key" -bool true 2>/dev/null ||
-		echo "warn: couldn't set ${key}; enable it in System Settings -> Accessibility -> Display" >&2
+# Fewer changing pixels to stream: no animations or translucency. macOS only lets
+# System Settings (or a Full Disk Access app) write this domain, so anything not
+# already on is listed as a manual step at the end.
+manual=()
+for key in reduceMotion:"Reduce motion" reduceTransparency:"Reduce transparency"; do
+	[[ "$(defaults read com.apple.universalaccess "${key%%:*}" 2>/dev/null)" == 1 ]] && continue
+	defaults write com.apple.universalaccess "${key%%:*}" -bool true 2>/dev/null ||
+		manual+=("System Settings -> Accessibility -> Display -> turn on '${key#*:}'")
 done
 
 # Silence UI sounds and alerts (voxl can stream audio).
@@ -70,4 +73,11 @@ if [[ -z "${NONINTERACTIVE:-}" ]]; then
 	# Plain wallpaper streams far cheaper than a photo.
 	osascript -e 'tell application "System Events" to tell every desktop to set picture to "/System/Library/Desktop Pictures/Solid Colors/Black.png"' \
 		>/dev/null 2>&1 || true
+fi
+
+echo "Agent desktop prefs applied."
+if ((${#manual[@]})); then
+	echo
+	echo "macOS doesn't allow scripts to change these; please set them by hand once:"
+	printf '  - %s\n' "${manual[@]}"
 fi
