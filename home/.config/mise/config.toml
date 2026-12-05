@@ -25,6 +25,7 @@ exclude = [
   ".agents/skills/**",
   ".config/git/config",
   ".config/zed/settings.json",
+  "Library/LaunchAgents/**",
 ]
 
 [dotfile_groups.packages]
@@ -39,6 +40,9 @@ exclude = [".DS_Store"]
 "~/.agents/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
 "~/.claude/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
 "~/.commandcode/skills" = { source = "~/.agents/skills", mode = "symlink" }
+
+# LaunchAgents are copied, not symlinked: launchd and Login Items handle real files.
+"~/Library/LaunchAgents/dev.dotfiles.rex-open.plist" = { source = "~/.dotfiles/home/Library/LaunchAgents/dev.dotfiles.rex-open.plist", mode = "copy" }
 
 # Rendered templates (populated from [bootstrap.secrets] via fnox or --prompt-secrets)
 "~/.config/git/config" = { source = "~/.dotfiles/templates/git-config.tera", mode = "template" }
