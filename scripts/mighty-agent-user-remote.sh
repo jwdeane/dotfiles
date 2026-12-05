@@ -48,7 +48,7 @@ unset key
 trap 'ssh "$host" rm -f "$remote_key" 2>/dev/null || true' EXIT
 
 # --- 4. setup (interactive: prompts come over the SSH tty) ----------------------
-ssh -t "$host" "exec zsh -lic 'MIGHTY_REX_TS_AUTHKEY_FILE=${remote_key} mise run ${task}'"
+ssh -t "$host" "exec zsh -lic 'MIGHTY_REMOTE=1 MIGHTY_REX_TS_AUTHKEY_FILE=${remote_key} mise run ${task}'"
 
 # --- 5. reach the agent's Rex -----------------------------------------------------
 suffix="$(tailscale status --json | jq -r '.MagicDNSSuffix // empty')"

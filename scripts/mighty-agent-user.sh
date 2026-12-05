@@ -338,19 +338,36 @@ EOF
 esac
 
 echo
-if [[ "$complete" == true ]]; then
-	cat <<EOF
-Complete. On next reboot mighty auto-logs in '${AGENT_USER}' and streams at https://${host}/
-  - Only one voxl can bind :${VOXL_PORT}: stop ${ADMIN_USER}'s stream (voxlctl stop) before rebooting.
-  - One-time, as '${AGENT_USER}' at the console (vnc://): skip Apple Account sign-in
-    (Other Sign-In Options -> Skip), decline FileVault, then in System Settings ->
-    Privacy & Security add ${VOXL} ("+", Cmd-Shift-G) to Device Control and
-    Data Access + Screen & System Audio Recording, and run: voxl-enable
-  - Rex serves over its own Tailscale node '${REX_TS_HOSTNAME}' at login (log:
-    ~${AGENT_USER}/Library/Logs/rex-tailscale.log). Without an auth key, sign in once
-    as '${AGENT_USER}': rex server tailscale login. Then point your Rex host at it:
-    rex hosts add mighty-${AGENT_USER} https://<${REX_TS_HOSTNAME} MagicDNS name>
-EOF
-else
+if [[ "$complete" != true ]]; then
 	echo "Not complete: re-run after FileVault decryption finishes (fdesetup status)."
+	exit 0
 fi
+
+# Report what is actually live, so a re-run lists only the steps still needed.
+echo "Complete: after a reboot mighty auto-logs in '${AGENT_USER}'."
+if pgrep -u "$AGENT_USER" -f "${VOXL} --port" >/dev/null; then
+	echo "  - voxl: streaming as '${AGENT_USER}' at https://${host}/"
+else
+	cat <<EOF
+  - voxl: not running as '${AGENT_USER}'. One-time, as '${AGENT_USER}' at the console
+    (vnc://): skip Apple Account sign-in (Other Sign-In Options -> Skip), decline
+    FileVault, then in System Settings -> Privacy & Security add ${VOXL} ("+",
+    Cmd-Shift-G) to Device Control and Data Access + Screen & System Audio
+    Recording, and run: voxl-enable
+EOF
+fi
+if pgrep -u "$ADMIN_USER" -f "voxl --port" >/dev/null; then
+	echo "  - ${ADMIN_USER}'s voxl holds :${VOXL_PORT}: run voxlctl stop before rebooting."
+fi
+rex_name="${REX_TS_HOSTNAME}.${host#*.}"
+if sudo test -s "${rex_dir}/tsnet/node/tailscaled.state"; then
+	echo "  - Rex: on the tailnet as ${rex_name}"
+elif sudo test -s "${rex_dir}/tailscale-authkey"; then
+	echo "  - Rex: joining as ${rex_name} (now if '${AGENT_USER}' is logged in, else at next login)"
+else
+	echo "  - Rex: not on the tailnet. As '${AGENT_USER}': rex server tailscale login"
+fi
+echo "    (log: ~${AGENT_USER}/Library/Logs/rex-tailscale.log)"
+# mighty-agent-user-remote.sh points the Rex host itself.
+[[ -n "${MIGHTY_REMOTE:-}" ]] ||
+	echo "    From your other Mac: rex hosts add mighty-${AGENT_USER} https://${rex_name}"
