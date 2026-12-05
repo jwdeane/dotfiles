@@ -45,10 +45,15 @@ Aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 `mighty` streams a desktop over Tailscale using [voxl](https://crates.io/crates/voxl-server) under a dedicated `agent` user (no Apple ID or Wallet). This avoids macOS's forced screen lock (which makes voxl stream a black screen) and lets the Mac auto-login unattended after a reboot.
 
 ```bash
+mise run mighty:tailscaled   # once, locally: Tailscale app -> tailscaled system daemon
 mise run mighty:voxl-setup   # install voxl and expose :6901 via Tailscale Serve
 voxlctl stop                 # free :6901 if running under your own user
 mise run mighty:agent-user   # create agent user, disable sleep & FileVault, set auto-login
 ```
+
+`mighty:tailscaled` is needed because the Tailscale standalone app only runs inside a logged-in user's session; the daemon keeps mighty on the tailnet whoever is logged in. It captures and restores accept-routes, advertised routes and all Serve paths; delete the old `mighty` machine in the admin console when prompted so the name is kept. Tailscale is the only host-specific package (`config.mair.toml` app, `config.mighty.toml` formula).
+
+Passwords: `mise run mighty:agent-user:fnox` (private overlay) injects `MIGHTY_ADMIN_PASSWORD` / `MIGHTY_AGENT_PASSWORD` from fnox; otherwise the script prompts.
 
 If FileVault was enabled, wait for decryption (`fdesetup status`) and re-run `mise run mighty:agent-user`. See [mighty-agent-user.sh](scripts/mighty-agent-user.sh) for password env vars and details.
 

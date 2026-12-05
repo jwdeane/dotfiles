@@ -5,6 +5,12 @@
 [bootstrap]
 dotfile_groups = ["home", "packages", "mighty"]
 
+# Host package exception: tailscaled (system daemon, runs before login) instead of
+# the shared-list Tailscale app, so the tailnet survives auto-login as `agent`.
+# Migrate with: mise run mighty:tailscaled
+[bootstrap.packages]
+"brew:tailscale" = "latest"
+
 [dotfile_groups.mighty]
 root = "hosts/mighty"
 target = "~"
@@ -18,3 +24,7 @@ run = "~/.dotfiles/scripts/mighty-voxl.sh"
 [tasks."mighty:agent-user"]
 description = "Hands-off remote-work admin user (default 'agent'): prefs, voxl LaunchAgent, no sleep, FileVault off + auto-login (re-run until complete)"
 run = "~/.dotfiles/scripts/mighty-agent-user.sh"
+
+[tasks."mighty:tailscaled"]
+description = "Migrate mighty from the Tailscale app to the tailscaled system daemon (run locally; restores routes + Serve)"
+run = "~/.dotfiles/scripts/mighty-tailscaled.sh"

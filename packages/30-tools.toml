@@ -4,6 +4,7 @@
 bun = "latest"
 deno = "latest"
 fnox = "latest"
+"github:dmno-dev/varlock" = "latest"
 go = "latest"
 herdr = "latest"
 hk = "latest"
