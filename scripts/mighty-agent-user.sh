@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Mostly hands-off setup of a dedicated remote-work admin user on mighty:
-#   - creates the user (no Apple ID / Wallet, so screen lock can be disabled)
+# Mostly hands-off setup of a dedicated remote-work user on mighty:
+#   - creates the user as a standard (non-admin) user, demoting an existing one
+#     (no Apple ID / Wallet, so screen lock can be disabled)
 #   - grants it a FileVault secure token
 #   - pre-seeds its home: Setup Assistant done, no screen lock, no screen saver,
 #     plus desktop prefs from mighty-agent-prefs.sh (dark mode, Rex, Dock, widgets)
@@ -8,6 +9,15 @@
 #   - a login LaunchAgent that opens Rex and serves it over Rex's own Tailscale node
 #   - disables system sleep, disables FileVault, then enables auto-login
 # so mighty comes back to a streamable desktop unattended after any reboot.
+#
+# Trust is one-way: you can reach the agent, the agent can't reach you.
+#   - standard user: no sudo, no writes to /Applications
+#   - your home is made 0700, so the agent can't read your dotfiles, keys or tokens
+#   - the tailnet decides the rest: mighty's node is tag:agent-host, which may
+#     only Tailscale-SSH to servers (gubbins D35), and the agent's Rex node is
+#     tag:rex, which initiates nothing
+#   - pf refuses the agent's TCP to LAN addresses, so it can't go around the
+#     tailnet (LaunchDaemon dev.dotfiles.agent-lan, reloaded if pf drops it)
 #
 # Not automatable (verified in a Lume VM, macOS 27): one console session as the
 # new user to dismiss the "Sign in to your Apple Account" Setup Assistant and
@@ -29,6 +39,8 @@
 # deleted once used. Node name: MIGHTY_REX_HOSTNAME.
 set -euo pipefail
 
+HERE="$(cd "$(dirname "$0")" && pwd)"
+LIBEXEC="/usr/local/libexec/dotfiles"
 AGENT_USER="${MIGHTY_AGENT_USER:-agent}"
 AGENT_NAME="${MIGHTY_AGENT_FULLNAME:-$AGENT_USER}"
 ADMIN_USER="${USER}"
@@ -73,14 +85,27 @@ fi
 if id "$AGENT_USER" >/dev/null 2>&1; then
 	echo "User '${AGENT_USER}' already exists"
 else
-	echo "Creating admin user '${AGENT_USER}'..."
-	sudo sysadminctl -addUser "$AGENT_USER" -fullName "$AGENT_NAME" -admin \
+	echo "Creating standard user '${AGENT_USER}'..."
+	sudo sysadminctl -addUser "$AGENT_USER" -fullName "$AGENT_NAME" \
 		-password "$AGENT_PW" -adminUser "$ADMIN_USER" -adminPassword "$ADMIN_PW"
 	# sysadminctl exits 0 even on failure (e.g. duplicate full name)
 	id "$AGENT_USER" >/dev/null 2>&1 || {
 		echo "Failed to create user '${AGENT_USER}'" >&2
 		exit 1
 	}
+fi
+
+# Earlier versions created an admin: demote it (sudo, /Applications writes).
+if dsmemberutil checkmembership -U "$AGENT_USER" -G admin | grep -q 'is a member'; then
+	echo "Removing '${AGENT_USER}' from admin..."
+	sudo dseditgroup -o edit -d "$AGENT_USER" -t user admin
+fi
+
+# The agent must not read your dotfiles, keys or tokens (macOS homes are
+# group-readable by staff, which every user is in).
+if [[ "$(stat -f %Lp "$HOME")" != 700 ]]; then
+	echo "Making ${HOME} private (0700)..."
+	chmod 700 "$HOME"
 fi
 
 if sysadminctl -secureTokenStatus "$AGENT_USER" 2>&1 | grep -q 'ENABLED'; then
@@ -152,9 +177,12 @@ sudo defaults write "${prefs}/com.apple.screensaver" askForPasswordDelay -int 0
 sudo defaults write "${prefs}/com.apple.screensaver" idleTime -int 0
 
 # Desktop prefs (dark mode, Rex, Dock, widgets) via the agent's own cfprefsd, so
-# a logged-in session doesn't serve stale cached values. Also runnable by hand.
+# a logged-in session doesn't serve stale cached values. Installed outside your
+# (private) home so the agent can also run it by hand.
+sudo install -d -m 755 "$LIBEXEC"
+sudo install -m 755 "${HERE}/mighty-agent-prefs.sh" "${HERE}/rex-defaults.sh" "$LIBEXEC/"
 sudo launchctl asuser "$AGENT_UID" sudo -u "$AGENT_USER" NONINTERACTIVE=1 \
-	"$(cd "$(dirname "$0")" && pwd)/mighty-agent-prefs.sh"
+	"${LIBEXEC}/mighty-agent-prefs.sh"
 sudo defaults write "${prefs}/ByHost/com.apple.screensaver.${hw_uuid}" idleTime -int 0
 
 # --- voxl -------------------------------------------------------------------
@@ -224,7 +252,7 @@ sudo chmod 755 /usr/local/bin/voxl-enable
 # `rex server tailscale on` lasts only until Rex's server restarts, so a login
 # LaunchAgent re-runs it each session (and does the first enrollment).
 echo "Installing Rex Tailscale login hook..."
-sudo install -m 755 "$(cd "$(dirname "$0")" && pwd)/rex-tailscale-on.sh" /usr/local/bin/rex-tailscale-on
+sudo install -m 755 "${HERE}/rex-tailscale-on.sh" /usr/local/bin/rex-tailscale-on
 rex_plist="${AGENT_HOME}/Library/LaunchAgents/${REX_TS_LABEL}.plist"
 sudo tee "$rex_plist" >/dev/null <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -287,6 +315,67 @@ sudo chown -R "${AGENT_UID}:${AGENT_GID}" \
 if sudo launchctl print "gui/${AGENT_UID}" >/dev/null 2>&1; then
 	sudo launchctl bootout "gui/${AGENT_UID}/${REX_TS_LABEL}" 2>/dev/null || true
 	sudo launchctl bootstrap "gui/${AGENT_UID}" "$rex_plist"
+fi
+
+# --- no LAN for the agent ------------------------------------------------------
+# pf matches sockets by local user. TCP to LAN and link-local addresses is
+# refused for the agent (including this Mac's own LAN address); UDP stays open
+# for DNS and direct WireGuard paths of its Rex node; the tailnet (100.64/10)
+# is left to the policy. Undo: sudo launchctl bootout system/dev.dotfiles.agent-lan;
+# sudo pfctl -a com.apple/250.dotfiles.agent-lan -F all
+LAN_LABEL="dev.dotfiles.agent-lan"
+LAN_ANCHOR="com.apple/250.dotfiles.agent-lan"
+LAN_LOADER="${LIBEXEC}/agent-lan"
+echo "Blocking '${AGENT_USER}' from LAN TCP..."
+sudo tee "$LAN_LOADER" >/dev/null <<EOF
+#!/bin/sh
+# Load the agent's LAN block into pf anchor ${LAN_ANCHOR} if missing, and keep
+# pf enabled (LaunchDaemon ${LAN_LABEL}, from mighty-agent-user.sh). --force reloads.
+if [ "\$1" = --force ] || [ -z "\$(/sbin/pfctl -a ${LAN_ANCHOR} -s rules 2>/dev/null)" ]; then
+	/sbin/pfctl -a ${LAN_ANCHOR} -f - 2>&1 <<'RULES' | grep -v -e ALTQ -e 'flushing of rules' -e 'startup' -e pf.conf
+block return out quick proto tcp to { 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fc00::/7 fe80::/10 } user ${AGENT_UID}
+RULES
+fi
+/sbin/pfctl -s info 2>/dev/null | grep -q 'Status: Enabled' || /sbin/pfctl -E >/dev/null 2>&1
+exit 0
+EOF
+sudo chmod 755 "$LAN_LOADER"
+lan_plist="/Library/LaunchDaemons/${LAN_LABEL}.plist"
+sudo tee "$lan_plist" >/dev/null <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>${LAN_LABEL}</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>${LAN_LOADER}</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StartInterval</key>
+	<integer>300</integer>
+	<key>StandardOutPath</key>
+	<string>/var/log/${LAN_LABEL}.log</string>
+	<key>StandardErrorPath</key>
+	<string>/var/log/${LAN_LABEL}.log</string>
+</dict>
+</plist>
+EOF
+sudo chown root:wheel "$lan_plist"
+sudo chmod 644 "$lan_plist"
+sudo launchctl bootout "system/${LAN_LABEL}" 2>/dev/null || true
+sudo launchctl bootstrap system "$lan_plist"
+sudo "$LAN_LOADER" --force
+# Check it bites: you reach this Mac's own sshd on its LAN address, the agent doesn't.
+lan_ip="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)"
+if [[ -n "$lan_ip" ]] && /usr/bin/nc -z -G 3 "$lan_ip" 22 >/dev/null 2>&1; then
+	if sudo -u "$AGENT_USER" /usr/bin/nc -z -G 3 "$lan_ip" 22 >/dev/null 2>&1; then
+		echo "  WARNING: '${AGENT_USER}' still reaches ${lan_ip}:22 (pf rule not active?)" >&2
+	else
+		echo "  ok: '${AGENT_USER}' refused on ${lan_ip}:22"
+	fi
 fi
 
 echo "Disabling system and display sleep..."
@@ -353,7 +442,8 @@ else
     (vnc://): skip Apple Account sign-in (Other Sign-In Options -> Skip), decline
     FileVault, then in System Settings -> Privacy & Security add ${VOXL} ("+",
     Cmd-Shift-G) to Device Control and Data Access + Screen & System Audio
-    Recording, and run: voxl-enable
+    Recording (authenticate as ${ADMIN_USER}: ${AGENT_USER} is not an admin), and
+    run: voxl-enable
 EOF
 fi
 if pgrep -u "$ADMIN_USER" -f "voxl --port" >/dev/null; then

@@ -46,6 +46,12 @@ Shell aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 
 > **Note:** Auto-login requires FileVault to be off, so the disk is not encrypted at rest.
 
+**Trust is one-way:** you can reach `agent`; `agent` can't reach you.
+
+- `agent` is a standard user (no `sudo`), and your home on `mighty` is made `0700`.
+- `mighty`'s tailnet node is the agent host (`tag:agent-host`, tailnet policy in gubbins, D35): from `mighty`, anyone can only Tailscale-SSH to the servers (`tag:deploy-target`) as root, the same as an Amp orb. Your other devices still reach `mighty`. The agent's Rex node (`tag:rex`) initiates nothing.
+- A per-user pf rule (LaunchDaemon `dev.dotfiles.agent-lan`) refuses `agent`'s TCP to LAN addresses, so it can't go around the tailnet. Your own LAN SSH from `mighty` is unaffected; tailnet admin of other devices happens from mair.
+
 ### Initial setup (on `mighty`)
 
 ```bash
@@ -55,7 +61,7 @@ voxlctl stop                 # free :6901 if running under your own user
 mise run mighty:agent-user   # create agent user, seed prefs, disable sleep/FileVault, set auto-login
 ```
 
-- **`mighty:tailscaled`** must be run locally (the tailnet drops mid-migration). It switches to the system daemon so `mighty` stays on the tailnet regardless of who is logged in, preserving routes and Serve proxy paths. Delete the old `mighty` node in the Tailscale admin console when prompted so the hostname stays the same.
+- **`mighty:tailscaled`** must be run locally (the tailnet drops mid-migration). It switches to the system daemon so `mighty` stays on the tailnet regardless of who is logged in, preserving routes and Serve proxy paths, and advertises `tag:agent-host`. Delete the old `mighty` node in the Tailscale admin console when prompted so the hostname stays the same.
 - **FileVault:** if FileVault was on, wait for decryption (`fdesetup status`) and re-run `mise run mighty:agent-user`.
 - **Passwords:** your admin password is always prompted, never stored. The `agent` password is prompted unless injected via `mise run mighty:agent-user:fnox` (private overlay).
 
@@ -68,9 +74,9 @@ Once `tailscaled` and `voxl-setup` are done, you can run or re-run the `agent` s
 Connect via `vnc://mighty` as `agent`:
 
 1. Skip Apple Account sign-in (**Other Sign-In Options → Skip**) and decline FileVault.
-2. In **System Settings → Privacy & Security**, add `/usr/local/bin/voxl` (**+**, then `Cmd-Shift-G`) to **Device Control and Data Access** and **Screen & System Audio Recording**.
+2. In **System Settings → Privacy & Security**, add `/usr/local/bin/voxl` (**+**, then `Cmd-Shift-G`) to **Device Control and Data Access** and **Screen & System Audio Recording** (authenticate with your admin account).
 3. Run `voxl-enable` in Terminal to persistently enable and start the voxl LaunchAgent.
-4. *(Optional)* Run `~<admin>/.dotfiles/scripts/mighty-agent-prefs.sh` to apply the plain black wallpaper (skipped during non-interactive seeding) and check if **Reduce motion** / **Reduce transparency** need toggling in **System Settings → Accessibility**.
+4. *(Optional)* Run `/usr/local/libexec/dotfiles/mighty-agent-prefs.sh` to apply the plain black wallpaper (skipped during non-interactive seeding) and check if **Reduce motion** / **Reduce transparency** need toggling in **System Settings → Accessibility**.
 
 Rex runs its own per-user Tailscale node; `mighty:agent-user` installs a login LaunchAgent (`rex-tailscale-on`) to bring it up each session. See [mighty-agent-user.sh](scripts/mighty-agent-user.sh) for environment variables and overrides.
 

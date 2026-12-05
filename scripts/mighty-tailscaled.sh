@@ -76,7 +76,9 @@ accept_dns="$(jq -r '.CorpDNS // true' "${STATE_DIR}/prefs.json")"
 routes="$(jq -r '(.AdvertiseRoutes // []) | join(",")' "${STATE_DIR}/prefs.json")"
 
 up_args=(--hostname="$HOSTNAME_TS" --accept-routes="$accept_routes" --accept-dns="$accept_dns"
-	--advertise-routes="$routes" --operator="$USER" --reset)
+	--advertise-routes="$routes" --operator="$USER" --reset
+	# mighty is the agent host (gubbins D35): keep the tag across re-logins.
+	--advertise-tags="${MIGHTY_TS_TAGS:-tag:agent-host}")
 if [[ -n "${TS_AUTHKEY:-}" ]]; then
 	up_args+=(--auth-key="$TS_AUTHKEY")
 fi

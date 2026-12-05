@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Desktop prefs for the mighty `agent` user: dark mode, Rex prefs, minimal Dock,
-# no widgets/hot corners/UI sounds/Siri/Tips, reduced motion, plain wallpaper. Runs as the target user (no sudo), so it can be run from
-# the agent's own login:
-#   ~<admin>/.dotfiles/scripts/mighty-agent-prefs.sh   (the admin home is group-readable)
-# mighty-agent-user.sh runs it for the agent via `launchctl asuser`.
+# no widgets/hot corners/UI sounds/Siri/Tips, reduced motion, plain wallpaper.
+# Runs as the target user (no sudo). mighty-agent-user.sh installs it (with
+# rex-defaults.sh) outside the admin's private home and runs it for the agent via
+# `launchctl asuser`; the agent can re-run it from its own login:
+#   /usr/local/libexec/dotfiles/mighty-agent-prefs.sh
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
