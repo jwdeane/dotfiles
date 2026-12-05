@@ -23,7 +23,7 @@ voxlctl() {
         echo "voxl session is already running"
         return 0
       fi
-      rex new voxl --keep-open --shell=none -- \
+      rex new voxl --window voxl --keep-open --shell=none -- \
         caffeinate -di "$voxl_bin" \
         --port=6901 \
         --allowed-hosts "$host" \
