@@ -426,7 +426,7 @@ if [[ -n "${MIGHTY_AGENT_SSH_KEY:-}" ]]; then
 	printf '%s\n' "$MIGHTY_AGENT_SSH_KEY" | sudo tee "$key_dest" >/dev/null
 	sudo ssh-keygen -y -f "$key_dest" | sudo tee "${key_dest}.pub" >/dev/null
 	sudo chown "${AGENT_UID}:${AGENT_GID}" "${key_dest}.pub"
-	echo "Installed '${AGENT_USER}' SSH key ${key_dest} ($(ssh-keygen -lf "${key_dest}.pub" | awk '{print $2}'))"
+	echo "Installed '${AGENT_USER}' SSH key ${key_dest} ($(sudo ssh-keygen -lf "${key_dest}.pub" | awk '{print $2}'))"
 fi
 known="${ssh_dir}/known_hosts"
 for h in "${LAN_SSH[@]}"; do
