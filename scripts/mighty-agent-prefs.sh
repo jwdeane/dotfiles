@@ -43,10 +43,11 @@ done
 # System Settings (or a Full Disk Access app) write this domain, so anything not
 # already on is listed as a manual step at the end.
 manual=()
-for key in reduceMotion:"Reduce motion" reduceTransparency:"Reduce transparency"; do
-	[[ "$(defaults read com.apple.universalaccess "${key%%:*}" 2>/dev/null)" == 1 ]] && continue
-	defaults write com.apple.universalaccess "${key%%:*}" -bool true 2>/dev/null ||
-		manual+=("System Settings -> Accessibility -> Display -> turn on '${key#*:}'")
+for item in "reduceMotion:Motion:Reduce motion" "reduceTransparency:Display:Reduce transparency"; do
+	IFS=: read -r key pane label <<<"$item"
+	[[ "$(defaults read com.apple.universalaccess "$key" 2>/dev/null)" == 1 ]] && continue
+	defaults write com.apple.universalaccess "$key" -bool true 2>/dev/null ||
+		manual+=("System Settings -> Accessibility -> ${pane} -> turn on '${label}'")
 done
 
 # Silence UI sounds and alerts (voxl can stream audio).
