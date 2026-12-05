@@ -42,9 +42,10 @@
 # LAN SSH fallback for when Tailscale is down (e.g. servers' poweroff accounts):
 # MIGHTY_AGENT_LAN_SSH lists LAN addresses the agent may still reach on tcp:22.
 # Their host keys are copied from your known_hosts into the agent's (else
-# ssh-keyscan, trust on first use). MIGHTY_AGENT_SSH_KEY_FROM, a private key
-# file of yours (a leading ~/ is expanded), is copied to ~agent/.ssh/ under the
-# same name.
+# ssh-keyscan, trust on first use). The agent's key is ~agent/.ssh/
+# MIGHTY_AGENT_SSH_KEY_NAME (unset: no key), from MIGHTY_AGENT_SSH_KEY_FILE
+# (consumed; mighty-agent-user-remote.sh hands one over from 1Password), else
+# copied from your own ~/.ssh/ of that name.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -405,21 +406,28 @@ done
 
 # --- LAN SSH key and host keys -------------------------------------------------
 ssh_dir="${AGENT_HOME}/.ssh"
-key_from="${MIGHTY_AGENT_SSH_KEY_FROM:-}"
-key_from="${key_from/#\~\//${HOME}/}"
-if ((${#LAN_SSH[@]})) || [[ -n "$key_from" ]]; then
+key_name="${MIGHTY_AGENT_SSH_KEY_NAME:-}"
+if ((${#LAN_SSH[@]})) || [[ -n "$key_name" ]]; then
 	sudo install -d -m 700 -o "$AGENT_UID" -g "$AGENT_GID" "$ssh_dir"
 fi
-if [[ -n "$key_from" ]]; then
-	[[ -f "$key_from" ]] || {
-		echo "MIGHTY_AGENT_SSH_KEY_FROM: no such file: ${key_from}" >&2
-		exit 1
-	}
-	key_dest="${ssh_dir}/$(basename "$key_from")"
-	sudo install -m 600 -o "$AGENT_UID" -g "$AGENT_GID" "$key_from" "$key_dest"
-	ssh-keygen -y -f "$key_from" | sudo tee "${key_dest}.pub" >/dev/null
-	sudo chown "${AGENT_UID}:${AGENT_GID}" "${key_dest}.pub"
-	echo "Installed '${AGENT_USER}' SSH key ${key_dest} ($(ssh-keygen -lf "${key_dest}.pub" | awk '{print $2}'))"
+if [[ -n "$key_name" ]]; then
+	key_dest="${ssh_dir}/${key_name}"
+	if [[ -n "${MIGHTY_AGENT_SSH_KEY_FILE:-}" && -f "$MIGHTY_AGENT_SSH_KEY_FILE" ]]; then
+		key_src="$MIGHTY_AGENT_SSH_KEY_FILE"
+	else
+		key_src="${HOME}/.ssh/${key_name}"
+	fi
+	if [[ -f "$key_src" ]]; then
+		sudo install -m 600 -o "$AGENT_UID" -g "$AGENT_GID" "$key_src" "$key_dest"
+		ssh-keygen -y -f "$key_src" | sudo tee "${key_dest}.pub" >/dev/null
+		sudo chown "${AGENT_UID}:${AGENT_GID}" "${key_dest}.pub"
+		echo "Installed '${AGENT_USER}' SSH key ${key_dest} from ${key_src} ($(ssh-keygen -lf "${key_dest}.pub" | awk '{print $2}'))"
+	elif sudo test -f "$key_dest"; then
+		echo "  ${key_dest}: kept (no new key handed over, none in ${HOME}/.ssh)"
+	else
+		echo "  WARNING: no SSH key for '${AGENT_USER}': hand one over (mighty-agent-user-remote.sh) or put it at ${key_src}" >&2
+	fi
+	[[ -z "${MIGHTY_AGENT_SSH_KEY_FILE:-}" ]] || rm -f "$MIGHTY_AGENT_SSH_KEY_FILE"
 fi
 known="${ssh_dir}/known_hosts"
 for h in "${LAN_SSH[@]}"; do

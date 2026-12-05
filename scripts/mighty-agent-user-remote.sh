@@ -7,13 +7,18 @@
 #      an OAuth client in TS_OAUTH_CLIENT_ID/_SECRET: values or op:// refs), so
 #      mighty never holds a Tailscale credential, and hands it over SSH stdin
 #      into a 0600 temp file on mighty
+#   3b. if MIGHTY_AGENT_SSH_KEY is set (an op:// ref or a file), hands that
+#      private key over the same way, for the agent's LAN SSH fallback; if it
+#      can't be read (e.g. 1Password locked), the setup falls back to a copy
+#      already on mighty
 #   4. runs the setup task there interactively (admin password is prompted)
 #   5. waits for the agent's Rex if it's joining, and points the Rex host at it
 #      only when the host's address differs
 #
 # Env: MIGHTY_SSH_HOST (mighty), MIGHTY_REMOTE_TASK (mighty:agent-user:fnox),
 #      MIGHTY_REX_TS_TAG (tag:rex), MIGHTY_REX_HOSTNAME (mighty-agent-rex),
-#      MIGHTY_REX_LABEL (mighty-agent: the `rex hosts` label, <machine>-<user>)
+#      MIGHTY_REX_LABEL (mighty-agent: the `rex hosts` label, <machine>-<user>),
+#      MIGHTY_AGENT_SSH_KEY (unset: no key handed over)
 set -euo pipefail
 
 host="${MIGHTY_SSH_HOST:-mighty}"
@@ -22,6 +27,14 @@ tag="${MIGHTY_REX_TS_TAG:-tag:rex}"
 rex_name="${MIGHTY_REX_HOSTNAME:-mighty-agent-rex}"
 label="${MIGHTY_REX_LABEL:-mighty-${MIGHTY_AGENT_USER:-agent}}"
 repo="$(cd "$(dirname "$0")/.." && pwd)"
+
+# Temp files handed to mighty; the setup consumes them, this is the fallback.
+remote_tmp=()
+cleanup() { ((${#remote_tmp[@]} == 0)) || ssh "$host" rm -f "${remote_tmp[@]}" 2>/dev/null || true; }
+trap cleanup EXIT
+hand_over() { # stdin -> a 0600 temp file on mighty; prints its path
+	ssh "$host" 'umask 077; f="$(mktemp)"; cat >"$f"; echo "$f"'
+}
 
 die() {
 	echo "$*" >&2
@@ -55,10 +68,29 @@ else
 	# op:// refs: resolve them for the mint only, not the whole SSH session.
 	[[ "${TS_OAUTH_CLIENT_SECRET:-}" == op://* ]] && mint=(op run --no-masking -- "${mint[@]}")
 	key="$("${mint[@]}")"
-	remote_key="$(printf '%s' "$key" | ssh "$host" 'umask 077; f="$(mktemp)"; cat >"$f"; echo "$f"')"
+	remote_key="$(printf '%s' "$key" | hand_over)"
 	unset key
-	trap 'ssh "$host" rm -f "$remote_key" 2>/dev/null || true' EXIT
+	remote_tmp+=("$remote_key")
 	remote_env+=" MIGHTY_REX_TS_AUTHKEY_FILE=${remote_key}"
+fi
+
+# --- 3b. the agent's LAN SSH key ------------------------------------------------
+if [[ -n "${MIGHTY_AGENT_SSH_KEY:-}" ]]; then
+	ssh_key=""
+	if [[ "$MIGHTY_AGENT_SSH_KEY" == op://* ]]; then
+		ssh_key="$(op read "$MIGHTY_AGENT_SSH_KEY" 2>/dev/null || true)"
+	elif [[ -f "$MIGHTY_AGENT_SSH_KEY" ]]; then
+		ssh_key="$(<"$MIGHTY_AGENT_SSH_KEY")"
+	fi
+	if [[ "$ssh_key" == "-----BEGIN OPENSSH PRIVATE KEY-----"* ]]; then
+		echo "Handing over the agent's LAN SSH key..."
+		remote_ssh_key="$(printf '%s\n' "$ssh_key" | hand_over)"
+		remote_tmp+=("$remote_ssh_key")
+		remote_env+=" MIGHTY_AGENT_SSH_KEY_FILE=${remote_ssh_key}"
+	else
+		echo "WARNING: couldn't read an OpenSSH private key from MIGHTY_AGENT_SSH_KEY; the setup uses a copy already on ${host}, if any" >&2
+	fi
+	unset ssh_key
 fi
 
 # --- 4. setup (interactive: prompts come over the SSH tty) ----------------------
