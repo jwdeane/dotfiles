@@ -53,7 +53,7 @@ mise run mighty:agent-user   # create agent user, disable sleep & FileVault, set
 
 `mighty:tailscaled` is needed because the Tailscale standalone app only runs inside a logged-in user's session; the daemon keeps mighty on the tailnet whoever is logged in. It captures and restores accept-routes, advertised routes and all Serve paths; delete the old `mighty` machine in the admin console when prompted so the name is kept. Tailscale is the only host-specific package (`config.mair.toml` app, `config.mighty.toml` formula).
 
-Passwords: `mise run mighty:agent-user:fnox` (private overlay) injects `MIGHTY_ADMIN_PASSWORD` / `MIGHTY_AGENT_PASSWORD` from fnox; otherwise the script prompts.
+Passwords: your own admin (`jd`) password is always typed at the prompt, never stored. The `agent` password lives in fnox (age, also kept in 1Password); `mise run mighty:agent-user:fnox` (private overlay) injects it so the task also works over SSH, otherwise the script prompts for it too.
 
 If FileVault was enabled, wait for decryption (`fdesetup status`) and re-run `mise run mighty:agent-user`. See [mighty-agent-user.sh](scripts/mighty-agent-user.sh) for password env vars and details.
 
