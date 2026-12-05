@@ -66,6 +66,10 @@ If FileVault was enabled, wait for decryption (`fdesetup status`) and re-run `mi
 
 Desktop prefs (dark mode, Rex, Dock with Safari/Rex/System Settings, reduced motion/transparency, plain wallpaper, no widgets, hot corners, UI sounds, Siri or Tips) are seeded by `mighty:agent-user`; to re-apply from the agent's own login run `~<admin>/.dotfiles/scripts/mighty-agent-prefs.sh` (your home is readable by the `staff` group).
 
+Rex over Tailscale: Rex has its own per-user Tailscale node (separate from `tailscaled`), so `mighty:agent-user` installs a login LaunchAgent (`rex-tailscale-on`) that opens Rex and runs `rex server tailscale on` each session as `agent`. The node enrolls once with a one-time auth key tagged `tag:rex` (`MIGHTY_REX_TS_TAG`); as a tagged node has no owner, Rex admits tailnet members and the tailnet policy restricts who reaches `tag:rex`. Node name defaults to `mighty-agent-rex` (`MIGHTY_REX_HOSTNAME`).
+
+Remote setup from any Mac (e.g. mair): `mise run mighty:agent-user:remote` (private overlay) checks mighty's checkout matches yours (push first), mints a single-use, pre-approved `tag:rex` key locally with [`ts-authkey`](home/.local/bin/ts-authkey) from a Tailscale OAuth client in 1Password (scope `auth_keys` write, tag `tag:rex`; the tag, policy and client are managed in Terraform), hands it to mighty over SSH stdin, runs `mighty:agent-user:fnox` there, then points the `mighty` Rex host at the new node. Mighty never stores a Tailscale credential; the OAuth secret never expires, the minted key expires after 15 minutes or first use.
+
 > **Note:** Auto-login requires FileVault to be off, so the disk is not encrypted at rest.
 
 ## Notes

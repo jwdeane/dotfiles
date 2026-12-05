@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Mint a short-lived Tailscale auth key from an OAuth client and print it.
+#
+# The OAuth client (admin console -> Trust credentials, scope auth_keys:write,
+# with the tags below selected) never expires; the keys it mints are tagged,
+# pre-approved, single-use and expire in minutes, so nothing needs storing.
+#
+# Usage: ts-authkey --tags tag:a[,tag:b] [--expiry SECONDS] [--reusable]
+#                   [--ephemeral] [--description TEXT]
+# Env:   TS_OAUTH_CLIENT_ID, TS_OAUTH_CLIENT_SECRET (e.g. via `op run`)
+set -euo pipefail
+
+tags=""
+expiry=600
+reusable=false
+ephemeral=false
+description="ts-authkey"
+
+usage() { sed -n '2,11s/^# \{0,1\}//p' "$0"; }
+
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+	--tags)
+		tags="$2"
+		shift 2
+		;;
+	--expiry)
+		expiry="$2"
+		shift 2
+		;;
+	--reusable)
+		reusable=true
+		shift
+		;;
+	--ephemeral)
+		ephemeral=true
+		shift
+		;;
+	--description)
+		description="$2"
+		shift 2
+		;;
+	-h | --help)
+		usage
+		exit 0
+		;;
+	*)
+		echo "Unknown option: $1" >&2
+		usage >&2
+		exit 1
+		;;
+	esac
+done
+
+: "${TS_OAUTH_CLIENT_ID:?set TS_OAUTH_CLIENT_ID}"
+: "${TS_OAUTH_CLIENT_SECRET:?set TS_OAUTH_CLIENT_SECRET}"
+[[ -n "$tags" ]] || {
+	echo "--tags is required (OAuth-minted keys must be tagged)" >&2
+	exit 1
+}
+
+api="https://api.tailscale.com/api/v2"
+
+# Secrets go to curl through a stdin config, never argv.
+token="$(
+	printf 'data-urlencode = "client_id=%s"\ndata-urlencode = "client_secret=%s"\n' \
+		"$TS_OAUTH_CLIENT_ID" "$TS_OAUTH_CLIENT_SECRET" |
+		curl -fsS -K - "${api}/oauth/token" | jq -er .access_token
+)"
+
+body="$(jq -nc --arg tags "$tags" --argjson expiry "$expiry" --arg desc "$description" \
+	--argjson reusable "$reusable" --argjson ephemeral "$ephemeral" '{
+	capabilities: {devices: {create: {
+		reusable: $reusable, ephemeral: $ephemeral, preauthorized: true,
+		tags: ($tags | split(",") | map(gsub(" "; "")))
+	}}},
+	expirySeconds: $expiry,
+	description: $desc
+}')"
+
+printf 'header = "Authorization: Bearer %s"\n' "$token" |
+	curl -fsS -K - -H 'Content-Type: application/json' -d "$body" "${api}/tailnet/-/keys" |
+	jq -er .key

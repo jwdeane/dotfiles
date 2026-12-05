@@ -5,6 +5,7 @@
 #   - pre-seeds its home: Setup Assistant done, no screen lock, no screen saver,
 #     plus desktop prefs from mighty-agent-prefs.sh (dark mode, Rex, Dock, widgets)
 #   - installs voxl system-wide + a LaunchAgent that streams its session at login
+#   - a login LaunchAgent that opens Rex and serves it over Rex's own Tailscale node
 #   - disables system sleep, disables FileVault, then enables auto-login
 # so mighty comes back to a streamable desktop unattended after any reboot.
 #
@@ -19,6 +20,13 @@
 # Passwords come from MIGHTY_ADMIN_PASSWORD / MIGHTY_AGENT_PASSWORD (e.g. via
 # varlock or fnox); if unset they are prompted for. They are never written to
 # disk, but are briefly visible in `ps` as sysadminctl arguments.
+#
+# Rex's Tailscale node (per user, separate from tailscaled) enrolls at the
+# agent's first login with a one-time auth key tagged MIGHTY_REX_TS_TAG (default
+# tag:rex): MIGHTY_REX_TS_AUTHKEY, or a file at MIGHTY_REX_TS_AUTHKEY_FILE
+# (consumed; mighty-agent-user-remote.sh mints and hands one over), else
+# prompted (blank = sign in later). It is staged 0600 in the agent's home and
+# deleted once used. Node name: MIGHTY_REX_HOSTNAME.
 set -euo pipefail
 
 AGENT_USER="${MIGHTY_AGENT_USER:-agent}"
@@ -28,6 +36,14 @@ VOXL_SRC="${VOXL_BIN:-$HOME/.cargo/bin/voxl}"
 VOXL="/usr/local/bin/voxl"
 VOXL_PORT="6901"
 LABEL="dev.voxl.server"
+REX_TS_LABEL="dev.dotfiles.rex-tailscale"
+REX_TS_HOSTNAME="${MIGHTY_REX_HOSTNAME:-mighty-${AGENT_USER}-rex}"
+REX_TS_TAG="${MIGHTY_REX_TS_TAG:-tag:rex}"
+
+if [[ -n "${MIGHTY_REX_TS_AUTHKEY_FILE:-}" && -f "$MIGHTY_REX_TS_AUTHKEY_FILE" ]]; then
+	MIGHTY_REX_TS_AUTHKEY="$(<"$MIGHTY_REX_TS_AUTHKEY_FILE")"
+	rm -f "$MIGHTY_REX_TS_AUTHKEY_FILE"
+fi
 
 read_secret() {
 	local var="$1" prompt="$2"
@@ -204,6 +220,57 @@ launchctl print "\${domain}/${LABEL}" | grep -E '^\s+state ='
 EOF
 sudo chmod 755 /usr/local/bin/voxl-enable
 
+# --- Rex over Tailscale -------------------------------------------------------
+# `rex server tailscale on` lasts only until Rex's server restarts, so a login
+# LaunchAgent re-runs it each session (and does the first enrollment).
+echo "Installing Rex Tailscale login hook..."
+sudo install -m 755 "$(cd "$(dirname "$0")" && pwd)/rex-tailscale-on.sh" /usr/local/bin/rex-tailscale-on
+rex_plist="${AGENT_HOME}/Library/LaunchAgents/${REX_TS_LABEL}.plist"
+sudo tee "$rex_plist" >/dev/null <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>${REX_TS_LABEL}</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/bin/rex-tailscale-on</string>
+		<string>--hostname</string>
+		<string>${REX_TS_HOSTNAME}</string>
+		<string>--tag</string>
+		<string>${REX_TS_TAG}</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>StandardOutPath</key>
+	<string>${AGENT_HOME}/Library/Logs/rex-tailscale.log</string>
+	<key>StandardErrorPath</key>
+	<string>${AGENT_HOME}/Library/Logs/rex-tailscale.log</string>
+</dict>
+</plist>
+EOF
+
+rex_dir="${AGENT_HOME}/Library/Application Support/rex"
+if sudo test -s "${rex_dir}/tsnet/node/tailscaled.state"; then
+	echo "Rex Tailscale node already enrolled for '${AGENT_USER}'"
+else
+	if [[ -z "${MIGHTY_REX_TS_AUTHKEY:-}" && -t 0 ]]; then
+		read -rsp "One-time ${REX_TS_TAG} auth key for Rex as ${AGENT_USER} (blank: sign in later): " MIGHTY_REX_TS_AUTHKEY
+		echo
+	fi
+	if [[ -n "${MIGHTY_REX_TS_AUTHKEY:-}" ]]; then
+		echo "Staging Rex Tailscale auth key for first login..."
+		sudo mkdir -p "$rex_dir"
+		sudo chown "${AGENT_UID}:${AGENT_GID}" "${AGENT_HOME}/Library/Application Support" "$rex_dir"
+		sudo chmod 700 "$rex_dir"
+		printf '%s' "$MIGHTY_REX_TS_AUTHKEY" |
+			sudo sh -c 'umask 077; cat >"$1"; chown "$2" "$1"' sh "${rex_dir}/tailscale-authkey" "${AGENT_UID}:${AGENT_GID}"
+	fi
+fi
+
 # Only chown what we wrote: parts of ~/Library are SIP/container-protected.
 sudo chown "${AGENT_UID}:${AGENT_GID}" "${AGENT_HOME}/Library" "$prefs" "${prefs}/ByHost" \
 	"${AGENT_HOME}/Library/Logs"
@@ -215,6 +282,12 @@ sudo chown -R "${AGENT_UID}:${AGENT_GID}" \
 	"${prefs}/ByHost/com.apple.loginwindow.${hw_uuid}.plist" \
 	"${AGENT_HOME}/Library/LaunchAgents" \
 	"${AGENT_HOME}/Library/Logs/voxl"
+
+# Agent already logged in (re-run): load the Rex hook now instead of at next login.
+if sudo launchctl print "gui/${AGENT_UID}" >/dev/null 2>&1; then
+	sudo launchctl bootout "gui/${AGENT_UID}/${REX_TS_LABEL}" 2>/dev/null || true
+	sudo launchctl bootstrap "gui/${AGENT_UID}" "$rex_plist"
+fi
 
 echo "Disabling system and display sleep..."
 sudo pmset -a sleep 0 displaysleep 0 disksleep 0 autorestart 1
@@ -273,6 +346,10 @@ Complete. On next reboot mighty auto-logs in '${AGENT_USER}' and streams at http
     (Other Sign-In Options -> Skip), decline FileVault, then in System Settings ->
     Privacy & Security add ${VOXL} ("+", Cmd-Shift-G) to Device Control and
     Data Access + Screen & System Audio Recording, and run: voxl-enable
+  - Rex serves over its own Tailscale node '${REX_TS_HOSTNAME}' at login (log:
+    ~${AGENT_USER}/Library/Logs/rex-tailscale.log). Without an auth key, sign in once
+    as '${AGENT_USER}': rex server tailscale login. Then point your Rex host at it:
+    rex hosts edit mighty --endpoint <${REX_TS_HOSTNAME} MagicDNS name>
 EOF
 else
 	echo "Not complete: re-run after FileVault decryption finishes (fdesetup status)."
