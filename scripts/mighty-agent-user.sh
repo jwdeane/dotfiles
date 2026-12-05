@@ -3,7 +3,7 @@
 #   - creates the user (no Apple ID / Wallet, so screen lock can be disabled)
 #   - grants it a FileVault secure token
 #   - pre-seeds its home: Setup Assistant done, no screen lock, no screen saver,
-#     dark mode, Rex prefs, Dock (Safari, Rex, System Settings), no desktop widgets
+#     plus desktop prefs from mighty-agent-prefs.sh (dark mode, Rex, Dock, widgets)
 #   - installs voxl system-wide + a LaunchAgent that streams its session at login
 #   - disables system sleep, disables FileVault, then enables auto-login
 # so mighty comes back to a streamable desktop unattended after any reboot.
@@ -127,30 +127,6 @@ sudo defaults delete "${prefs}/com.apple.loginwindow" MiniBuddyLaunch 2>/dev/nul
 # Don't reopen windows at login: otherwise any app open at reboot (incl. a stray
 # Setup Assistant) is relaunched in front of the stream.
 sudo defaults write "${prefs}/com.apple.loginwindow" TALLogoutSavesState -bool false
-
-# Rex: skip first-run onboarding, shared appearance (same as `mise run dot:rex`).
-sudo "$(dirname "$0")/rex-defaults.sh" "${prefs}/com.superlogical.rex"
-
-# Dark mode (Rex follows the system appearance for its dark/light theme).
-sudo defaults write "${prefs}/.GlobalPreferences" AppleInterfaceStyle -string Dark
-
-# Dock + desktop widgets. Written through the agent's own cfprefsd (asuser) so
-# a logged-in session doesn't serve stale cached values; then restart its Dock.
-as_agent() { sudo launchctl asuser "$AGENT_UID" sudo -u "$AGENT_USER" "$@"; }
-dock_tile() {
-	printf '<dict><key>tile-data</key><dict><key>file-data</key><dict>'
-	printf '<key>_CFURLString</key><string>file://%s/</string>' "${1// /%20}"
-	printf '<key>_CFURLStringType</key><integer>15</integer></dict></dict>'
-	printf '<key>tile-type</key><string>file-tile</string></dict>'
-}
-as_agent defaults write com.apple.dock persistent-apps -array \
-	"$(dock_tile /Applications/Safari.app)" \
-	"$(dock_tile /Applications/Rex.app)" \
-	"$(dock_tile "/System/Applications/System Settings.app")"
-as_agent defaults write com.apple.dock show-recents -bool false
-as_agent defaults write com.apple.WindowManager StandardHideWidgets -bool true
-as_agent defaults write com.apple.WindowManager StageManagerHideWidgets -bool true
-as_agent killall Dock 2>/dev/null || true
 sudo defaults write "${prefs}/ByHost/com.apple.loginwindow.${hw_uuid}" TALLogoutSavesState -bool false
 sudo /usr/libexec/PlistBuddy -c "Delete :TALAppsToRelaunchAtLogin" \
 	"${prefs}/ByHost/com.apple.loginwindow.${hw_uuid}.plist" 2>/dev/null || true
@@ -158,6 +134,11 @@ sudo /usr/libexec/PlistBuddy -c "Delete :TALAppsToRelaunchAtLogin" \
 sudo defaults write "${prefs}/com.apple.screensaver" askForPassword -int 0
 sudo defaults write "${prefs}/com.apple.screensaver" askForPasswordDelay -int 0
 sudo defaults write "${prefs}/com.apple.screensaver" idleTime -int 0
+
+# Desktop prefs (dark mode, Rex, Dock, widgets) via the agent's own cfprefsd, so
+# a logged-in session doesn't serve stale cached values. Also runnable by hand.
+sudo launchctl asuser "$AGENT_UID" sudo -u "$AGENT_USER" NONINTERACTIVE=1 \
+	"$(cd "$(dirname "$0")" && pwd)/mighty-agent-prefs.sh"
 sudo defaults write "${prefs}/ByHost/com.apple.screensaver.${hw_uuid}" idleTime -int 0
 
 # --- voxl -------------------------------------------------------------------
@@ -230,8 +211,6 @@ sudo chown -R "${AGENT_UID}:${AGENT_GID}" \
 	"${prefs}/com.apple.SetupAssistant.plist" \
 	"${prefs}/com.apple.loginwindow.plist" \
 	"${prefs}/com.apple.screensaver.plist" \
-	"${prefs}/com.superlogical.rex.plist" \
-	"${prefs}/.GlobalPreferences.plist" \
 	"${prefs}/ByHost/com.apple.screensaver.${hw_uuid}.plist" \
 	"${prefs}/ByHost/com.apple.loginwindow.${hw_uuid}.plist" \
 	"${AGENT_HOME}/Library/LaunchAgents" \

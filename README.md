@@ -14,7 +14,7 @@ Personal macOS dotfiles and machine bootstrap managed with [`mise`](https://mise
 ├── hosts/       # Per-host overlays (MISE_ENV=mair | mighty)
 ├── merge/       # Partial JSON/JSONC merges (e.g. ~/.claude/settings.json, ~/.config/zed/settings.json)
 ├── templates/   # Tera templates rendered from [bootstrap.secrets] (e.g. ~/.config/git/config)
-├── scripts/     # Manual setup helpers (bat-rebuild.sh, dock.sh, mighty-voxl.sh, mighty-agent-user.sh, rex-defaults.sh)
+├── scripts/     # Manual setup helpers (bat-rebuild.sh, dock.sh, mighty-voxl.sh, mighty-agent-user.sh, mighty-agent-prefs.sh, rex-defaults.sh)
 ├── hk.pkl       # Pre-commit / pre-push git hooks (shfmt, shellcheck, gitleaks)
 └── install.sh   # Fresh Apple Silicon Mac bootstrap
 ```
@@ -63,6 +63,8 @@ If FileVault was enabled, wait for decryption (`fdesetup status`) and re-run `mi
 1. Skip Apple Account sign-in (**Other Sign-In Options → Skip**) and decline FileVault.
 2. In **System Settings → Privacy & Security**, add `/usr/local/bin/voxl` (**+**, then Cmd-Shift-G) to **Device Control and Data Access** and **Screen & System Audio Recording**.
 3. Run `voxl-enable` in Terminal. The voxl LaunchAgent ships disabled so it can't spam permission prompts before step 2; this enables it (persistently) and starts it.
+
+Desktop prefs (dark mode, Rex, Dock with Safari/Rex/System Settings, no desktop widgets) are seeded by `mighty:agent-user`; to re-apply from the agent's own login run `~<admin>/.dotfiles/scripts/mighty-agent-prefs.sh` (your home is readable by the `staff` group).
 
 > **Note:** Auto-login requires FileVault to be off, so the disk is not encrypted at rest.
 
