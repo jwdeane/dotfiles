@@ -60,15 +60,8 @@ If FileVault was enabled, wait for decryption (`fdesetup status`) and re-run `mi
 **One-time setup after first reboot** (connect via `vnc://mighty` as `agent`):
 
 1. Skip Apple Account sign-in (**Other Sign-In Options → Skip**) and decline FileVault.
-2. In **System Settings → Privacy & Security**, grant `/usr/local/bin/voxl` **Device Control and Data Access** and **Screen & System Audio Recording**.
-
-If the permission prompt keeps repeating, pause `dev.voxl.server` while toggling access:
-
-```bash
-sudo launchctl bootout gui/$(id -u agent)/dev.voxl.server
-# grant permissions in System Settings, then restart:
-sudo launchctl bootstrap gui/$(id -u agent) ~agent/Library/LaunchAgents/dev.voxl.server.plist
-```
+2. In **System Settings → Privacy & Security**, add `/usr/local/bin/voxl` (**+**, then Cmd-Shift-G) to **Device Control and Data Access** and **Screen & System Audio Recording**.
+3. Run `voxl-enable` in Terminal. The voxl LaunchAgent ships disabled so it can't spam permission prompts before step 2; this enables it (persistently) and starts it.
 
 > **Note:** Auto-login requires FileVault to be off, so the disk is not encrypted at rest.
 

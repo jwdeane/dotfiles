@@ -149,6 +149,9 @@ fi
 
 # voxl runs directly (not under caffeinate) so TCC attributes Screen Recording /
 # Accessibility to voxl itself; sleep is disabled system-wide via pmset below.
+# Shipped Disabled so it doesn't spam permission prompts (KeepAlive respawns)
+# before the grants exist; `voxl-enable` (as the agent) flips launchd's
+# persistent override on and starts it, surviving later re-runs of this script.
 plist="${AGENT_HOME}/Library/LaunchAgents/${LABEL}.plist"
 sudo tee "$plist" >/dev/null <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -157,6 +160,8 @@ sudo tee "$plist" >/dev/null <<EOF
 <dict>
 	<key>Label</key>
 	<string>${LABEL}</string>
+	<key>Disabled</key>
+	<true/>
 	<key>ProgramArguments</key>
 	<array>
 		<string>${VOXL}</string>
@@ -180,6 +185,18 @@ sudo tee "$plist" >/dev/null <<EOF
 </dict>
 </plist>
 EOF
+
+sudo tee /usr/local/bin/voxl-enable >/dev/null <<EOF
+#!/bin/sh
+# Run as '${AGENT_USER}' after granting ${VOXL} its Privacy permissions.
+set -e
+domain="gui/\$(id -u)"
+launchctl enable "\${domain}/${LABEL}"
+launchctl bootstrap "\${domain}" "\${HOME}/Library/LaunchAgents/${LABEL}.plist" 2>/dev/null ||
+	launchctl kickstart -k "\${domain}/${LABEL}"
+launchctl print "\${domain}/${LABEL}" | grep -E '^\s+state ='
+EOF
+sudo chmod 755 /usr/local/bin/voxl-enable
 
 # Only chown what we wrote: parts of ~/Library are SIP/container-protected.
 sudo chown "${AGENT_UID}:${AGENT_GID}" "${AGENT_HOME}/Library" "$prefs" "${prefs}/ByHost" \
@@ -247,9 +264,9 @@ if [[ "$complete" == true ]]; then
 Complete. On next reboot mighty auto-logs in '${AGENT_USER}' and streams at https://${host}/
   - Only one voxl can bind :${VOXL_PORT}: stop ${ADMIN_USER}'s stream (voxlctl stop) before rebooting.
   - One-time, as '${AGENT_USER}' at the console (vnc://): skip Apple Account sign-in
-    (Other Sign-In Options -> Skip), decline FileVault, then grant ${VOXL}
-    Device Control and Data Access + Screen & System Audio Recording
-    (System Settings -> Privacy & Security).
+    (Other Sign-In Options -> Skip), decline FileVault, then in System Settings ->
+    Privacy & Security add ${VOXL} ("+", Cmd-Shift-G) to Device Control and
+    Data Access + Screen & System Audio Recording, and run: voxl-enable
 EOF
 else
 	echo "Not complete: re-run after FileVault decryption finishes (fdesetup status)."
