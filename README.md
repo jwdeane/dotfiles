@@ -64,7 +64,7 @@ If FileVault was enabled, wait for decryption (`fdesetup status`) and re-run `mi
 2. In **System Settings → Privacy & Security**, add `/usr/local/bin/voxl` (**+**, then Cmd-Shift-G) to **Device Control and Data Access** and **Screen & System Audio Recording**.
 3. Run `voxl-enable` in Terminal. The voxl LaunchAgent ships disabled so it can't spam permission prompts before step 2; this enables it (persistently) and starts it.
 
-Desktop prefs (dark mode, Rex, Dock with Safari/Rex/System Settings, no desktop widgets) are seeded by `mighty:agent-user`; to re-apply from the agent's own login run `~<admin>/.dotfiles/scripts/mighty-agent-prefs.sh` (your home is readable by the `staff` group).
+Desktop prefs (dark mode, Rex, Dock with Safari/Rex/System Settings, reduced motion/transparency, plain wallpaper, no widgets, hot corners, UI sounds, Siri or Tips) are seeded by `mighty:agent-user`; to re-apply from the agent's own login run `~<admin>/.dotfiles/scripts/mighty-agent-prefs.sh` (your home is readable by the `staff` group).
 
 > **Note:** Auto-login requires FileVault to be off, so the disk is not encrypted at rest.
 

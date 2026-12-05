@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Desktop prefs for the mighty `agent` user: dark mode, Rex prefs, minimal Dock,
-# no desktop widgets. Runs as the target user (no sudo), so it can be run from
+# no widgets/hot corners/UI sounds/Siri/Tips, reduced motion, plain wallpaper. Runs as the target user (no sudo), so it can be run from
 # the agent's own login:
 #   ~<admin>/.dotfiles/scripts/mighty-agent-prefs.sh   (the admin home is group-readable)
 # mighty-agent-user.sh runs it for the agent via `launchctl asuser`.
@@ -30,11 +30,44 @@ defaults write com.apple.dock show-recents -bool false
 # Hide desktop widgets (normal desktop and Stage Manager).
 defaults write com.apple.WindowManager StandardHideWidgets -bool true
 defaults write com.apple.WindowManager StageManagerHideWidgets -bool true
+# Clicking the wallpaper doesn't sweep windows away (easy to hit remotely).
+defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
+
+# Hot corners off (1 = no action).
+for corner in tl tr bl br; do
+	defaults write com.apple.dock "wvous-${corner}-corner" -int 1
+	defaults write com.apple.dock "wvous-${corner}-modifier" -int 0
+done
+
+# Fewer changing pixels to stream: no animations or translucency. This domain is
+# protected on recent macOS (may need Full Disk Access for the calling terminal).
+for key in reduceMotion reduceTransparency; do
+	defaults write com.apple.universalaccess "$key" -bool true 2>/dev/null ||
+		echo "warn: couldn't set ${key}; enable it in System Settings -> Accessibility -> Display" >&2
+done
+
+# Silence UI sounds and alerts (voxl can stream audio).
+defaults write -g com.apple.sound.uiaudio.enabled -int 0
+defaults write -g com.apple.sound.beep.feedback -int 0
+defaults write -g com.apple.sound.beep.volume -float 0
+
+# Siri and Siri Suggestions off.
+defaults write com.apple.assistant.support "Assistant Enabled" -bool false
+defaults write com.apple.Siri StatusMenuVisible -bool false
+defaults write com.apple.Siri VoiceTriggerUserEnabled -bool false
+defaults write com.apple.lookup.shared LookupSuggestionsDisabled -bool true
+
+# Tips: no welcome/notification nags.
+defaults write com.apple.tipsd TPSWaitingToShowWelcomeNotification -int 0
+launchctl disable "gui/$(id -u)/com.apple.tipsd" 2>/dev/null || true
 
 # Apply now if logged in (no-ops before first login).
 killall Dock 2>/dev/null || true
 # Switching the live appearance needs an Automation grant, so only when run by hand.
 if [[ -z "${NONINTERACTIVE:-}" ]]; then
 	osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' \
+		>/dev/null 2>&1 || true
+	# Plain wallpaper streams far cheaper than a photo.
+	osascript -e 'tell application "System Events" to tell every desktop to set picture to "/System/Library/Desktop Pictures/Solid Colors/Black.png"' \
 		>/dev/null 2>&1 || true
 fi
