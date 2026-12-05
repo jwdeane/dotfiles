@@ -129,6 +129,9 @@ sudo defaults write "${prefs}/com.apple.loginwindow" TALLogoutSavesState -bool f
 
 # Rex: skip first-run onboarding, shared appearance (same as `mise run dot:rex`).
 sudo "$(dirname "$0")/rex-defaults.sh" "${prefs}/com.superlogical.rex"
+
+# Dark mode (Rex follows the system appearance for its dark/light theme).
+sudo defaults write "${prefs}/.GlobalPreferences" AppleInterfaceStyle -string Dark
 sudo defaults write "${prefs}/ByHost/com.apple.loginwindow.${hw_uuid}" TALLogoutSavesState -bool false
 sudo /usr/libexec/PlistBuddy -c "Delete :TALAppsToRelaunchAtLogin" \
 	"${prefs}/ByHost/com.apple.loginwindow.${hw_uuid}.plist" 2>/dev/null || true
@@ -209,6 +212,7 @@ sudo chown -R "${AGENT_UID}:${AGENT_GID}" \
 	"${prefs}/com.apple.loginwindow.plist" \
 	"${prefs}/com.apple.screensaver.plist" \
 	"${prefs}/com.superlogical.rex.plist" \
+	"${prefs}/.GlobalPreferences.plist" \
 	"${prefs}/ByHost/com.apple.screensaver.${hw_uuid}.plist" \
 	"${prefs}/ByHost/com.apple.loginwindow.${hw_uuid}.plist" \
 	"${AGENT_HOME}/Library/LaunchAgents" \
