@@ -46,6 +46,11 @@
 # from fnox, like the passwords), is installed as ~agent/.ssh/
 # MIGHTY_AGENT_SSH_KEY_NAME (default id_ed25519); unset leaves the agent's as is.
 #
+# MIGHTY_AGENT_OP_TOKEN, a 1Password service-account token (read-only, for the
+# agent's tools), is written as OP_SERVICE_ACCOUNT_TOKEN=... to ~agent/
+# MIGHTY_AGENT_OP_TOKEN_PATH (default .config/op/service-account.env), mode 0600
+# in a 0700 directory; unset leaves the agent's as is.
+#
 # sudo never uses Touch ID here: the console is the agent's desktop, where a
 # Touch ID prompt would wait for a finger that never comes.
 set -euo pipefail
@@ -444,6 +449,23 @@ for h in "${LAN_SSH[@]}"; do
 		echo "  WARNING: no host key for ${h}" >&2
 	fi
 done
+
+# --- 1Password service account for the agent ----------------------------------
+if [[ -n "${MIGHTY_AGENT_OP_TOKEN:-}" ]]; then
+	op_env="${AGENT_HOME}/${MIGHTY_AGENT_OP_TOKEN_PATH:-.config/op/service-account.env}"
+	op_dir="$(dirname "$op_env")"
+	sudo -u "$AGENT_USER" mkdir -p "$op_dir"
+	sudo chmod 700 "$op_dir"
+	if printf 'OP_SERVICE_ACCOUNT_TOKEN=%s\n' "$MIGHTY_AGENT_OP_TOKEN" | sudo cmp -s - "$op_env" 2>/dev/null; then
+		echo "'${AGENT_USER}' 1Password service-account token up to date (${op_env})"
+	else
+		sudo touch "$op_env"
+		sudo chmod 600 "$op_env"
+		sudo chown "${AGENT_UID}:${AGENT_GID}" "$op_env"
+		printf 'OP_SERVICE_ACCOUNT_TOKEN=%s\n' "$MIGHTY_AGENT_OP_TOKEN" | sudo tee "$op_env" >/dev/null
+		echo "Installed '${AGENT_USER}' 1Password service-account token (${op_env})"
+	fi
+fi
 
 echo "Disabling system and display sleep..."
 sudo pmset -a sleep 0 displaysleep 0 disksleep 0 autorestart 1

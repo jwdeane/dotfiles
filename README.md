@@ -64,7 +64,7 @@ mise run mighty:agent-user   # create agent user, seed prefs, disable sleep/File
 
 - **`mighty:tailscaled`** must be run locally (the tailnet drops mid-migration). It switches to the system daemon so `mighty` stays on the tailnet regardless of who is logged in, preserving routes and Serve proxy paths, and advertises `tag:agent-host`. Delete the old `mighty` node in the Tailscale admin console when prompted so the hostname stays the same.
 - **FileVault:** if FileVault was on, wait for decryption (`fdesetup status`) and re-run `mise run mighty:agent-user`.
-- **Secrets:** your admin password is always prompted, never stored. The rest (`agent` password, LAN SSH key) come from env vars, else prompts. In the private overlay, `mighty:agent-user:fnox` reads them from 1Password with `fnox` and a read-only service-account token, so no 1Password app or Touch ID is involved.
+- **Secrets:** your admin password is always prompted, never stored. The rest (`agent` password, LAN SSH key, a 1Password service-account token for `agent`) come from env vars; the password is otherwise prompted. In the private overlay, `mighty:agent-user:fnox` reads them from 1Password with `fnox` and a read-only service-account token, so no 1Password app or Touch ID is involved.
 - **No Touch ID:** the setup turns off Touch ID for `sudo` on `mighty`, whose console is the `agent` desktop, where a prompt would wait for a finger that never comes.
 
 ### Remote setup (from another Mac)
