@@ -1,0 +1,8 @@
+[core]
+	excludesFile = ~/.config/git/ignore
+[init]
+	defaultBranch = main
+[user]
+	useConfigOnly = true
+[include]
+	path = ~/.config/git/local

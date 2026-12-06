@@ -17,6 +17,7 @@ Installs Homebrew and `mise`, clones this repo to `~/.dotfiles`, and runs `mise 
 ├── home/        # Symlinked into ~
 ├── packages/    # Symlinked into ~/.config/mise/conf.d/ (brew, casks, mise tools)
 ├── hosts/       # Per-host file overlays (e.g. hosts/mighty/)
+├── profiles/    # Account-specific mise configuration (e.g. Mighty agent)
 ├── merge/       # Partial JSON/JSONC merges (~/.claude/settings.json, ~/.config/zed/settings.json)
 ├── scripts/     # Setup and automation helpers
 ├── hk.pkl       # Local git hooks (shfmt, shellcheck, gitleaks)
@@ -80,6 +81,21 @@ Connect via `vnc://mighty` as `agent`:
 4. *(Optional)* Run `/usr/local/libexec/dotfiles/mighty-agent-prefs.sh` to apply the plain black wallpaper (skipped during non-interactive seeding) and check if **Reduce motion** / **Reduce transparency** need toggling in **System Settings → Accessibility**.
 
 Rex runs its own per-user Tailscale node; `mighty:agent-user` installs a login LaunchAgent (`rex-tailscale-on`) to bring it up each session. See [mighty-agent-user.sh](scripts/mighty-agent-user.sh) for environment variables and overrides.
+
+### Agent development environment
+
+In the `agent` account on Mighty, clone the public dotfiles repo and run the user bootstrap:
+
+```bash
+git clone https://github.com/jwdeane/dotfiles.git ~/.dotfiles
+~/.dotfiles/scripts/mighty-agent-bootstrap.sh
+```
+
+The bootstrap applies [the agent profile](profiles/agent/config.toml), installs the shared mise tools into the agent home, restores public skills, and installs the standalone Codex, Claude Code, Antigravity, and Amp CLIs. Rerun the script from the updated checkout to apply changes. The Homebrew-owning account manages the shared binaries in `/opt/homebrew`.
+
+Set the agent's Git name, email, and optional signing settings in `~/.config/git/local`. Sign in to each harness and GitHub as the agent. For jobs that need 1Password, provision the agent service-account token with `mighty:agent-user` and load it only for those jobs.
+
+Open a new Rex terminal after bootstrap so its child processes inherit the tool PATH. From a project, use `mise install` for its declared tools and `mise exec -- <command>` when a job needs the project's environment variables.
 
 ## How It Works
 

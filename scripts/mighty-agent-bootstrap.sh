@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$(id -un)" != "${MIGHTY_AGENT_USER:-agent}" || "$(id -u)" == 0 ]]; then
+	echo "Run this from the agent account without sudo." >&2
+	exit 1
+fi
+
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+if [[ "$repo" != "$(cd -- "$HOME" && pwd -P)/.dotfiles" ]]; then
+	echo "Run this from the agent account's ~/.dotfiles checkout." >&2
+	exit 1
+fi
+
+profile="$repo/profiles/agent/config.toml"
+config="$HOME/.config/mise/config.toml"
+if [[ -e "$config" || -L "$config" ]]; then
+	if [[ ! "$config" -ef "$profile" ]]; then
+		echo "Existing mise config at $config. Move it aside before applying the agent profile." >&2
+		exit 1
+	fi
+else
+	mkdir -p -- "$(dirname -- "$config")"
+	ln -s -- "$profile" "$config"
+fi
+
+mise_data="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}"
+export PATH="$HOME/.local/bin:$mise_data/shims:/opt/homebrew/bin:/usr/local/bin:$PATH"
+cd -- "$HOME"
+
+if [[ ! -x "$HOME/.local/bin/mise" ]]; then
+	curl -fsSL https://mise.run | MISE_INSTALL_HELP=0 MISE_INSTALL_PATH="$HOME/.local/bin/mise" sh
+fi
+
+# Keep the unattended confirmation from granting trust to project configs.
+MISE_PARANOID=config mise bootstrap --only dotfiles,tools --yes
+
+if [[ ! -x "$HOME/.local/bin/codex" ]]; then
+	curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 CODEX_INSTALL_DIR="$HOME/.local/bin" sh
+fi
+if [[ ! -x "$HOME/.local/bin/claude" ]]; then
+	curl -fsSL https://claude.ai/install.sh | bash
+fi
+if [[ ! -x "$HOME/.local/bin/agy" ]]; then
+	curl -fsSL https://antigravity.google/cli/install.sh | bash
+fi
+if [[ ! -x "$HOME/.local/bin/amp" ]]; then
+	curl -fsSL https://ampcode.com/install.sh | bash
+fi
+
+skills install --frozen-lockfile --agent claude-code codex antigravity-cli gemini-cli amp

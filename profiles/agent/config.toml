@@ -1,0 +1,18 @@
+[settings]
+self_update.auto = true
+
+[dotfiles]
+"~/.config/mise/conf.d/30-tools.toml" = { source = "~/.dotfiles/packages/30-tools.toml", mode = "symlink" }
+"~/.zshenv" = { source = "~/.dotfiles/profiles/agent/path.zsh", mode = "symlink" }
+"~/.zprofile" = { source = "~/.dotfiles/profiles/agent/path.zsh", mode = "symlink" }
+"~/.config/git/config/dotfiles" = { source = "~/.dotfiles/profiles/agent/gitconfig", merge = true, format = "ini" }
+"~/.config/git/ignore" = { source = "~/.dotfiles/home/.config/git/ignore", mode = "symlink" }
+"~/.agents/AGENTS.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
+"~/.agents/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
+"~/.claude/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
+"~/.claude/CLAUDE.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
+"~/.claude/settings.json/dotfiles" = { source = "~/.dotfiles/merge/claude-settings.json", merge = true }
+"~/.codex/AGENTS.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
+"~/.gemini/config/skills.json/dotfiles" = { source = "~/.dotfiles/home/.gemini/config/skills.json", merge = "missing" }
+"~/.gemini/GEMINI.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
+"~/skills-lock.json/dotfiles" = { source = "~/.dotfiles/home/skills-lock.json", merge = true }
