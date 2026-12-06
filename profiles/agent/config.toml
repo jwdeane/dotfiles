@@ -5,8 +5,16 @@ self_update.auto = true
 "~/.config/mise/conf.d/30-tools.toml" = { source = "~/.dotfiles/packages/30-tools.toml", mode = "symlink" }
 "~/.zshenv/agent-path" = { line = '. "$HOME/.dotfiles/profiles/agent/path.zsh"' }
 "~/.zprofile/agent-path" = { line = '. "$HOME/.dotfiles/profiles/agent/path.zsh"' }
+"~/.zshrc/agent-zshrc" = { line = '. "$HOME/.dotfiles/home/.zshrc"' }
+"~/.zsh_plugins.txt" = { source = "~/.dotfiles/home/.zsh_plugins.txt", mode = "symlink" }
+"~/.hushlogin" = { source = "~/.dotfiles/home/.hushlogin", mode = "symlink" }
+"~/.ripgreprc" = { source = "~/.dotfiles/home/.ripgreprc", mode = "symlink" }
+"~/.tmux.conf" = { source = "~/.dotfiles/home/.tmux.conf", mode = "symlink" }
+"~/.config/fzf/fzf.sh" = { source = "~/.dotfiles/home/.config/fzf/fzf.sh", mode = "symlink" }
+"~/.config/just/justfile" = { source = "~/.dotfiles/home/.config/just/justfile", mode = "symlink" }
+"~/.config/starship.toml" = { source = "~/.dotfiles/home/.config/starship.toml", mode = "symlink" }
 "~/.config/zsh/aliases" = { source = "~/.dotfiles/home/.config/zsh/aliases", mode = "symlink" }
-"~/.zshrc/agent-aliases" = { line = 'if [[ -f "$HOME/.config/zsh/aliases" ]]; then source "$HOME/.config/zsh/aliases"; fi' }
+"~/.config/zsh/functions" = { source = "~/.dotfiles/home/.config/zsh/functions", mode = "symlink" }
 "~/.config/git/config/dotfiles" = { source = "~/.dotfiles/profiles/agent/gitconfig", merge = true, format = "ini" }
 "~/.config/git/ignore" = { source = "~/.dotfiles/home/.config/git/ignore", mode = "symlink" }
 "~/.agents/AGENTS.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }

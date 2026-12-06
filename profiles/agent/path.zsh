@@ -1,4 +1,7 @@
 # .zshenv covers command shells. .zprofile restores precedence after path_helper.
+if [[ -z "${HOMEBREW_PREFIX:-}" && -d /opt/homebrew ]]; then
+	export HOMEBREW_PREFIX=/opt/homebrew
+fi
 typeset -gU PATH path
 path=(
 	"$HOME/.local/bin"
