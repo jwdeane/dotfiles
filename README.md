@@ -18,7 +18,6 @@ Installs Homebrew and `mise`, clones this repo to `~/.dotfiles`, and runs `mise 
 ├── packages/    # Symlinked into ~/.config/mise/conf.d/ (brew, casks, mise tools)
 ├── hosts/       # Per-host file overlays (e.g. hosts/mighty/)
 ├── merge/       # Partial JSON/JSONC merges (~/.claude/settings.json, ~/.config/zed/settings.json)
-├── templates/   # Tera templates rendered with secrets (~/.config/git/config)
 ├── scripts/     # Setup and automation helpers
 ├── hk.pkl       # Local git hooks (shfmt, shellcheck, gitleaks)
 └── install.sh   # Fresh Mac bootstrap
@@ -85,8 +84,7 @@ Rex runs its own per-user Tailscale node; `mighty:agent-user` installs a login L
 ## How It Works
 
 - **Live symlinks & merges:** Files under `home/` and `packages/` are symlinked directly, so edits on either side update the repo. Runtime-mutated configs (`~/.claude/settings.json`, `~/.config/zed/settings.json`) use `merge = true` from `merge/` so local app state stays out of git.
-- **Secrets & templates:** `~/.config/git/config` is rendered from `templates/git-config.tera` using `[bootstrap.secrets]` via `fnox` (default in `dot:apply` / `dot:diff`) or `mise dot apply --prompt-secrets`.
 - **Host overlays & packages:** `home/.zshenv` auto-sets `MISE_ENV` (`mair` or `mighty`). Packages in `packages/` are shared across both Macs, with Tailscale as the sole host exception (GUI app in `config.mair.toml`, `tailscaled` formula in `config.mighty.toml`). Self-updating CLIs (`claude`, `codex`, `agy`, `amp`, `mise`) use their native installers.
-- **Private overlay:** `~/.dotfiles-private` (private skills, homelab SSH hosts, per-host `fnox` configs, private tasks) is loaded via `~/.config/mise/conf.d/90-private*.toml` so `mise dot apply` deploys both repos together.
+- **Private overlay:** `~/.dotfiles-private` (private skills, private `[user]` git config at `~/.config/git/local`, homelab SSH hosts, host-specific `91-host.toml` overlays and private tasks) is loaded via `~/.config/mise/conf.d/90-private*.toml` so `mise dot apply` deploys both repos together.
 - **Agent skills:** Custom skills live in `home/.agents/skills/` and are symlinked into `~/.agents/skills/` and `~/.claude/skills/`; public skills are tracked in [skills-lock.json](home/skills-lock.json) (`mise run dot:skills`).
 - **Checks:** `hk` runs `shfmt`, `shellcheck`, and `gitleaks` on commit and `gitleaks` on push; GitHub Actions runs the same checks on push and PRs.

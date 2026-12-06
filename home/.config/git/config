@@ -3,10 +3,8 @@
 	# https://notes.takashiidobe.com/tools/git/delta
 	pager = "pre=$(which delta); ${pre:-cat} | less --tabs=4 -RFX"
 	autocrlf = input
-[user]
-	name = {{ secret(name="git_name") }}
-	email = {{ secret(name="git_email") }}
-	signingkey = {{ secret(name="git_signing_key") }}
+[include]
+	path = ~/.config/git/local
 [interactive]
 	diffFilter = delta --color-only
 [diff]

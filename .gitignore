@@ -36,7 +36,7 @@ home/.config/cf-token/
 home/.config/fnox/age-se.txt
 home/.config/fnox/age.txt
 home/.config/gh/hosts.yml
-home/.config/git/config
+home/.config/git/local
 home/.config/zed/settings.json
 home/.kube/
 home/.ssh/config.d/

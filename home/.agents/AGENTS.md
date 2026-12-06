@@ -1,5 +1,48 @@
+## Communication
+
 When reporting information, be extremely concise; sacrifice grammar for concision.
 
-For file transfers, prefer rsync over mv/cp when resumability, verification, or safe recovery from interruption matters—especially across filesystems. Always show transfer progress.
+## Verification
+
+- Verify claims, assumptions, and peer critiques against primary sources (code, docs, read-only probes) before adopting or repeating them. Never accept another agent's assertion unverified.
+- Close cheap, checkable open questions with read-only inspection rather than leaving them as "untested" or "unknown".
+- For checks that mutate live state (e.g. toggling a service flag on a host), ask before running unless explicitly authorized; when running a live probe, revert state cleanly afterward and report observed output.
+
+## File Transfers
+
+Prefer rsync over mv/cp when resumability, verification, or safe recovery from interruption matters—especially across filesystems. Always show transfer progress.
+
+## Remote Tailscale Nodes (Rex)
 
 For work on another Tailscale node, distinguish Rex app clients from Rex servers: commands run on the selected Rex server, not necessarily the machine hosting a connected app. Discover hosts with `rex hosts list --json`; confirm the destination with `rex -S <host-or-endpoint> whoami --json`. Use the target's Rex server endpoint (often its Tailscale Serve HTTPS URL), not an assumed SSH alias. If remote session selection is ambiguous, create a dedicated session with `rex -S <target> new <task-label> --json`, then run commands in that session; capture output and verify results. For transfers, prefer rsync with progress when supported; otherwise use a suitable Rex-mediated transfer and verify with a checksum. Afterward, clean up every Rex session/window created for the task, without touching pre-existing sessions; verify the created session is gone.
+
+## Python Development
+
+- Python should always be run and managed via `uv`/`uvx`.
+
+## Justfile Development
+
+- Format every `justfile` edit afterward: `just --fmt --unstable -f <path>`.
+
+## Shell Script Quality Gate
+
+Whenever creating or modifying shell scripts (`.sh` files, `bash`/`sh` snippets, or executable shell entrypoints), always run formatting and lint checks before finishing:
+
+1. Run `shfmt` to format:
+   - `shfmt -w <files>` (or equivalent project-wide command)
+2. Run `shellcheck` to lint:
+   - `shellcheck <files>` (use appropriate shell flags if needed, e.g. `-s bash`)
+3. Fix all actionable issues found by either tool.
+4. If a warning is intentionally ignored, document why with a brief inline comment.
+
+Do not consider shell-script tasks complete until these checks pass (or clearly report why they could not be run).
+
+## Cloudflare Access Requests
+
+For SDKs and automated clients making requests to Access-protected applications, always send:
+
+`X-Requested-With: XMLHttpRequest`
+
+This makes expired Access sessions return `401 Unauthorized` instead of a browser login `302` redirect. Handle `401` as an authentication signal; do not infer expiry from redirects, HTML responses, or content type.
+
+Omit this header from manual curl examples that supply `CF-Access-Client-Id` and `CF-Access-Client-Secret`, and from `cloudflared access curl` commands. Local requests with mocked Access do not need it either.

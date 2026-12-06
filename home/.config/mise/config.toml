@@ -7,13 +7,6 @@ self_update.auto = true
 [bootstrap]
 dotfile_groups = ["home", "packages"]
 
-# Runtime secrets injected into Tera templates on `mise dot apply` (e.g. via fnox
-# or `mise dot apply --prompt-secrets`). Never commit plaintext values here.
-[bootstrap.secrets]
-git_name = "GIT_USER_NAME"
-git_email = "GIT_USER_EMAIL"
-git_signing_key = "GIT_SIGNING_KEY"
-
 [dotfile_groups.home]
 root = "home"
 target = "~"
@@ -23,7 +16,6 @@ exclude = [
   "**/.gitkeep",
   ".agents/skills",
   ".agents/skills/**",
-  ".config/git/config",
   ".config/zed/settings.json",
 ]
 
@@ -40,8 +32,10 @@ exclude = [".DS_Store"]
 "~/.claude/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
 "~/.commandcode/skills" = { source = "~/.agents/skills", mode = "symlink" }
 
-# Rendered templates (populated from [bootstrap.secrets] via fnox or --prompt-secrets)
-"~/.config/git/config" = { source = "~/.dotfiles/templates/git-config.tera", mode = "template" }
+# Global agent instructions: single source of truth at home/.agents/AGENTS.md
+"~/.claude/CLAUDE.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
+"~/.codex/AGENTS.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
+"~/.gemini/GEMINI.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
 
 # Partial JSON/JSONC merges: enforce only shared settings while leaving runtime state
 # (hooks, model prefs, Zed ssh_connections) strictly local and unmanaged.
@@ -61,11 +55,11 @@ mise dot status
 
 [tasks."dot:diff"]
 description = "Preview pending dotfile changes"
-run = "fnox -c ~/.config/fnox/dotfiles.toml exec -- mise dot diff"
+run = "mise dot diff"
 
 [tasks."dot:apply"]
 description = "Deploy dotfiles and prune stale group symlinks"
-run = "fnox -c ~/.config/fnox/dotfiles.toml exec -- mise dot apply --prune"
+run = "mise dot apply --prune"
 
 [tasks."dot:packages"]
 description = "Apply declared Homebrew packages, casks, tap casks, and mise tools"
