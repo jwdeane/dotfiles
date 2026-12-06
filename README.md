@@ -91,7 +91,7 @@ git clone https://github.com/jwdeane/dotfiles.git ~/.dotfiles
 ~/.dotfiles/scripts/mighty-agent-bootstrap.sh
 ```
 
-The bootstrap applies [the agent profile](profiles/agent/config.toml), installs the shared mise tools into the agent home, restores public skills, and installs the standalone Codex, Claude Code, Antigravity, and Amp CLIs. Rerun the script from the updated checkout to apply changes. The Homebrew-owning account manages the shared binaries in `/opt/homebrew`.
+The bootstrap applies [the agent profile](profiles/agent/config.toml), installs the shared mise tools into the agent home, restores public skills, and installs the standalone Codex, Claude Code, Antigravity, Amp, and Pi CLIs. It also installs the Plannotator extension for Pi. Rerun the script from the updated checkout to apply changes. The Homebrew-owning account manages the shared binaries in `/opt/homebrew`.
 
 Set the agent's Git name, email, and optional signing settings in `~/.config/git/local`. Sign in to each harness and GitHub as the agent. For jobs that need 1Password, provision the agent service-account token with `mighty:agent-user` and load it only for those jobs.
 
