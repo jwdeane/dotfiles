@@ -32,6 +32,13 @@ if [[ ! -x "$HOME/.local/bin/mise" ]]; then
 	curl -fsSL https://mise.run | MISE_INSTALL_HELP=0 MISE_INSTALL_PATH="$HOME/.local/bin/mise" sh
 fi
 
+# Migrate the old links so shell installers can edit startup files in place.
+for startup_file in "$HOME/.zshenv" "$HOME/.zprofile"; do
+	if [[ -L "$startup_file" && "$startup_file" -ef "$repo/profiles/agent/path.zsh" ]]; then
+		unlink "$startup_file"
+	fi
+done
+
 # Keep the unattended confirmation from granting trust to project configs.
 MISE_PARANOID=config mise bootstrap --only dotfiles,tools --yes
 

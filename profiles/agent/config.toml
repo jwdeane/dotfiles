@@ -3,8 +3,8 @@ self_update.auto = true
 
 [dotfiles]
 "~/.config/mise/conf.d/30-tools.toml" = { source = "~/.dotfiles/packages/30-tools.toml", mode = "symlink" }
-"~/.zshenv" = { source = "~/.dotfiles/profiles/agent/path.zsh", mode = "symlink" }
-"~/.zprofile" = { source = "~/.dotfiles/profiles/agent/path.zsh", mode = "symlink" }
+"~/.zshenv/agent-path" = { line = '. "$HOME/.dotfiles/profiles/agent/path.zsh"' }
+"~/.zprofile/agent-path" = { line = '. "$HOME/.dotfiles/profiles/agent/path.zsh"' }
 "~/.config/git/config/dotfiles" = { source = "~/.dotfiles/profiles/agent/gitconfig", merge = true, format = "ini" }
 "~/.config/git/ignore" = { source = "~/.dotfiles/home/.config/git/ignore", mode = "symlink" }
 "~/.agents/AGENTS.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
