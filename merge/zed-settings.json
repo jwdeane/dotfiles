@@ -43,7 +43,8 @@
     "dock": "right"
   },
   "edit_predictions": {
-    "allow_data_collection": "no"
+    "allow_data_collection": "no",
+    "provider": "none"
   },
   "git_panel": {
     "dock": "right",
