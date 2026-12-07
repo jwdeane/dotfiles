@@ -43,8 +43,7 @@
     "dock": "right"
   },
   "edit_predictions": {
-    "allow_data_collection": "no",
-    "provider": "copilot"
+    "allow_data_collection": "no"
   },
   "git_panel": {
     "dock": "right",
@@ -63,18 +62,6 @@
       "enable_thinking": true,
       "provider": "openai-codex",
       "model": "gpt-6-luna"
-    },
-    "inline_assistant_model": {
-      "provider": "copilot_chat",
-      "model": "claude-sonnet-5"
-    },
-    "commit_message_model": {
-      "provider": "copilot_chat",
-      "model": "claude-sonnet-5"
-    },
-    "thread_summary_model": {
-      "provider": "copilot_chat",
-      "model": "claude-sonnet-5"
     },
     "model_parameters": []
   },
