@@ -20,7 +20,8 @@ fpath=(
   $fpath
 )
 
-autoload -Uz compinit && compinit
+# -u: Homebrew's zsh/site-functions are owned by the admin user, not root or non-admin accounts (e.g. agent).
+autoload -Uz compinit && compinit -u
 
 # autoload custom functions
 if [[ -d "$HOME/.config/zsh/functions" ]]; then
