@@ -22,6 +22,7 @@ self_update.auto = true
 "~/.claude/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
 "~/.claude/CLAUDE.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
 "~/.claude/settings.json/dotfiles" = { source = "~/.dotfiles/merge/claude-settings.json", merge = true }
+"~/.pi/agent/settings.json/dotfiles" = { source = "~/.dotfiles/merge/pi-settings.json", merge = true }
 "~/.codex/AGENTS.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
 "~/.gemini/config/skills.json/dotfiles" = { source = "~/.dotfiles/home/.gemini/config/skills.json", merge = "missing" }
 "~/.gemini/GEMINI.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }

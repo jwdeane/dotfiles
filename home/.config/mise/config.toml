@@ -41,9 +41,22 @@ exclude = [".DS_Store"]
 # (hooks, model prefs, Zed ssh_connections) strictly local and unmanaged.
 "~/.claude/settings.json/dotfiles" = { source = "~/.dotfiles/merge/claude-settings.json", merge = true }
 "~/.config/zed/settings.json/dotfiles" = { source = "~/.dotfiles/merge/zed-settings.json", merge = true, format = "jsonc" }
+# OpenCode Console provider extension for Pi (enforces the extension path only);
+# sign-in credentials and model prefs stay local and unmanaged.
+"~/.pi/agent/settings.json/dotfiles" = { source = "~/.dotfiles/merge/pi-settings.json", merge = true }
 
 [bootstrap.repos]
 "~/.config/bat/syntaxes/just_sublime" = { url = "https://github.com/nk9/just_sublime.git" }
+
+# Self-updating standalone CLIs use native installers (not Homebrew/mise).
+# PATH is managed by home/.zshrc, so keep the installer from editing that tracked file.
+[tasks.bootstrap]
+description = "Install self-updating standalone CLIs (OpenCode)"
+run = '''
+if [ ! -x "$HOME/.opencode/bin/opencode" ]; then
+  curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
+fi
+'''
 
 [tasks."dot:status"]
 description = "Show dotfiles git status and mise dot/package status"
@@ -74,6 +87,17 @@ mise install
 [tasks."dot:rex"]
 description = "Apply Rex app preferences (skip onboarding, Remote Control, theme, font, density)"
 run = "~/.dotfiles/scripts/rex-defaults.sh"
+
+[tasks."dot:opencode"]
+description = "Install the OpenCode Console CLI and wire it into Pi (interactive sign-in)"
+run = '''
+console="$HOME/.local/share/opencode-console/cli/opencode-console"
+if [ -x "$console" ]; then
+  "$console" setup pi
+else
+  curl -fsSL https://raw.githubusercontent.com/anomalyco/opencode-console-cli/production/install | sh -s -- setup pi
+fi
+'''
 
 [tasks."dot:skills"]
 description = "Restore public agent skills from ~/skills-lock.json"

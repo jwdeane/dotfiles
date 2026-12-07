@@ -18,7 +18,7 @@ Installs Homebrew and `mise`, clones this repo to `~/.dotfiles`, and runs `mise 
 ├── packages/    # Symlinked into ~/.config/mise/conf.d/ (brew, casks, mise tools)
 ├── hosts/       # Per-host file overlays (e.g. hosts/mighty/)
 ├── profiles/    # Account-specific mise configuration (e.g. Mighty agent)
-├── merge/       # Partial JSON/JSONC merges (~/.claude/settings.json, ~/.config/zed/settings.json)
+├── merge/       # Partial JSON/JSONC merges (~/.claude/settings.json, ~/.config/zed/settings.json, ~/.pi/agent/settings.json)
 ├── scripts/     # Setup and automation helpers
 ├── hk.pkl       # Local git hooks (shfmt, shellcheck, gitleaks)
 └── install.sh   # Fresh Mac bootstrap
@@ -32,6 +32,7 @@ mise run dot:diff      # preview pending dotfile changes
 mise run dot:apply     # deploy symlinks, templates, merges, and prune stale entries
 mise run dot:packages  # install Homebrew formulae, casks, tap casks, and mise tools
 mise run dot:skills    # restore public agent skills from ~/skills-lock.json
+mise run dot:opencode  # install the OpenCode Console CLI and wire it into Pi (interactive sign-in)
 mise run dot:rex       # apply Rex app prefs (skip onboarding, Remote Control, theme, font, density)
 mise run dot:audit     # run gitleaks, shfmt, and shellcheck via hk
 mise run dot:hooks     # install hk pre-commit and pre-push hooks
@@ -91,7 +92,7 @@ git clone https://github.com/jwdeane/dotfiles.git ~/.dotfiles
 ~/.dotfiles/scripts/mighty-agent-bootstrap.sh
 ```
 
-The bootstrap applies [the agent profile](profiles/agent/config.toml), installs the shared mise tools into the agent home, restores public skills, and installs the standalone Codex, Claude Code, Antigravity, Amp, and Pi CLIs. It also installs the Plannotator extension for Pi. Rerun the script from the updated checkout to apply changes. The Homebrew-owning account manages the shared binaries in `/opt/homebrew`.
+The bootstrap applies [the agent profile](profiles/agent/config.toml), installs the shared mise tools into the agent home, restores public skills, and installs the standalone Codex, Claude Code, Antigravity, Amp, OpenCode, and Pi CLIs. It also installs the Plannotator extension for Pi. Rerun the script from the updated checkout to apply changes. The Homebrew-owning account manages the shared binaries in `/opt/homebrew`.
 
 Set the agent's Git name, email, and optional signing settings in `~/.config/git/local`. Sign in to each harness and GitHub as the agent. For jobs that need 1Password, provision the agent service-account token with `mighty:agent-user` and load it only for those jobs.
 
@@ -100,7 +101,7 @@ Open a new Rex terminal after bootstrap so its child processes inherit the tool 
 ## How It Works
 
 - **Live symlinks & merges:** Files under `home/` and `packages/` are symlinked directly, so edits on either side update the repo. Runtime-mutated configs (`~/.claude/settings.json`, `~/.config/zed/settings.json`) use `merge = true` from `merge/` so local app state stays out of git.
-- **Host overlays & packages:** `home/.zshenv` auto-sets `MISE_ENV` (`mair` or `mighty`). Packages in `packages/` are shared across both Macs, with Tailscale as the sole host exception (GUI app in `config.mair.toml`, `tailscaled` formula in `config.mighty.toml`). Self-updating CLIs (`claude`, `codex`, `agy`, `amp`, `mise`) use their native installers.
+- **Host overlays & packages:** `home/.zshenv` auto-sets `MISE_ENV` (`mair` or `mighty`). Packages in `packages/` are shared across both Macs, with Tailscale as the sole host exception (GUI app in `config.mair.toml`, `tailscaled` formula in `config.mighty.toml`). Self-updating CLIs (`claude`, `codex`, `agy`, `amp`, `opencode`, `mise`) use their native installers.
 - **Private overlay:** `~/.dotfiles-private` (private skills, private `[user]` git config at `~/.config/git/local`, homelab SSH hosts, host-specific `91-host.toml` overlays and private tasks) is loaded via `~/.config/mise/conf.d/90-private*.toml` so `mise dot apply` deploys both repos together.
 - **Agent skills:** Custom skills live in `home/.agents/skills/` and are symlinked into `~/.agents/skills/` and `~/.claude/skills/`; public skills are tracked in [skills-lock.json](home/skills-lock.json) (`mise run dot:skills`).
 - **Checks:** `hk` runs `shfmt`, `shellcheck`, and `gitleaks` on commit and `gitleaks` on push; GitHub Actions runs the same checks on push and PRs.

@@ -54,6 +54,9 @@ fi
 if [[ ! -x "$HOME/.local/bin/amp" ]]; then
 	curl -fsSL https://ampcode.com/install.sh | bash
 fi
+if [[ ! -x "$HOME/.opencode/bin/opencode" ]]; then
+	curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
+fi
 if [[ ! -x "$HOME/.local/bin/pi" ]]; then
 	# Without a controlling terminal, the installer skips its menu and launch prompt.
 	curl -fsSL https://pi.dev/install.sh |

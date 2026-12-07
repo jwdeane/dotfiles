@@ -1,0 +1,5 @@
+{
+  "extensions": [
+    "~/.local/share/opencode-console/cli/pi-extension.js"
+  ]
+}
