@@ -42,6 +42,12 @@ done
 # Keep the unattended confirmation from granting trust to project configs.
 MISE_PARANOID=config mise bootstrap --only dotfiles,tools --yes
 
+# Reuse the shared app when available. Otherwise install without admin access.
+if [[ ! -d /Applications/ChatGPT.app && ! -d "$HOME/Applications/ChatGPT.app" ]]; then
+	MISE_PARANOID=config MISE_BREW_CASK_OPT_APPDIR="$HOME/Applications" \
+		mise bootstrap packages apply macos-app:chatgpt --yes
+fi
+
 if [[ ! -x "$HOME/.local/bin/codex" ]]; then
 	curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 CODEX_INSTALL_DIR="$HOME/.local/bin" sh
 fi

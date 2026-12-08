@@ -1,6 +1,9 @@
 [settings]
 self_update.auto = true
 
+[bootstrap.packages]
+"macos-app:chatgpt" = { cask = "chatgpt", os = "macos" }
+
 [dotfiles]
 "~/.config/mise/conf.d/30-tools.toml" = { source = "~/.dotfiles/packages/30-tools.toml", mode = "symlink" }
 "~/.zshenv/agent-path" = { line = '. "$HOME/.dotfiles/profiles/agent/path.zsh"' }
