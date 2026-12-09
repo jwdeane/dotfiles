@@ -107,10 +107,6 @@ run = "~/.dotfiles/scripts/openmono-fonts.sh"
 description = "Apply Rex app preferences (skip onboarding, Remote Control, theme, font, density)"
 run = "~/.dotfiles/scripts/rex-defaults.sh"
 
-[tasks."dot:spotlight"]
-description = "Exclude ~/dev, ~/repos, and default workspace dirs from Spotlight indexing"
-run = "~/.dotfiles/scripts/spotlight-exclusions.sh"
-
 [tasks."dot:opencode"]
 description = "Install the OpenCode Console CLI and wire it into Pi (interactive sign-in)"
 run = '''

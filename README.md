@@ -10,6 +10,8 @@ curl -fsSL https://raw.githubusercontent.com/jwdeane/dotfiles/HEAD/install.sh | 
 
 Installs Homebrew and `mise`, clones this repo to `~/.dotfiles`, and runs `mise bootstrap`.
 
+> **Spotlight:** On each Mac, exclude code and agent workspace directories (`~/dev`, `~/repos`, `~/go`, `~/Documents/Codex`, and any other workspace/worktree dirs) in **System Settings → Spotlight → Search Privacy**. macOS ignores `.metadata_never_index` in subdirectories and restricts `VolumeConfiguration.plist` behind Full Disk Access, so the GUI is the cleanest way to configure exclusions.
+
 ## Layout
 
 ```text
@@ -34,7 +36,6 @@ mise run dot:packages  # install Homebrew formulae, casks, tap casks, and mise t
 mise run dot:skills    # restore public agent skills from ~/skills-lock.json
 mise run dot:opencode  # install the OpenCode Console CLI and wire it into Pi (interactive sign-in)
 mise run dot:rex       # apply Rex app prefs (skip onboarding, Remote Control, theme, font, density)
-mise run dot:spotlight # exclude ~/dev, ~/repos, and default workspace dirs from Spotlight indexing
 mise run dot:audit     # run gitleaks, shfmt, and shellcheck via hk
 mise run dot:hooks     # install hk pre-commit and pre-push hooks
 mise run dot:doctor    # check loaded mise configs and mise doctor
