@@ -8,14 +8,6 @@
       "url": "https://agents.cloudflare.com/mcp",
       "enabled": false,
     },
-    "cf-api": {
-      "type": "remote",
-      "url": "https://mcp.cloudflare.com/mcp",
-      "oauth": false,
-      "headers": {
-        "Authorization": "Bearer {env.CLOUDFLARE_GLOBAL_RO}",
-      },
-    },
     "cf-bindings": {
       "type": "remote",
       "url": "https://bindings.mcp.cloudflare.com/mcp",
