@@ -2,9 +2,9 @@
 # Exclude dev/repo/workspace directories from macOS Spotlight indexing via
 # VolumeConfiguration.plist (:Exclusions). macOS Sequoia+ ignores
 # .metadata_never_index in subdirectories, so exclusions must be registered in
-# Spotlight's volume configuration and picked up by restarting mds.
+# Spotlight's volume configuration and picked up via mdutil.
 #
-# Usage: spotlight-exclusions.sh [--home DIR] [--dry-run] [EXTRA_DIR...]
+# Usage: spotlight-exclusions.sh [--home DIR] [--dry-run] [--reload] [EXTRA_DIR...]
 set -euo pipefail
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
@@ -14,6 +14,7 @@ fi
 
 target_home="$HOME"
 dry_run=0
+reload=0
 extra_dirs=()
 
 while (($#)); do
@@ -25,9 +26,12 @@ while (($#)); do
 	--dry-run)
 		dry_run=1
 		;;
+	--reload)
+		reload=1
+		;;
 	-h | --help)
 		cat <<'EOF'
-Usage: spotlight-exclusions.sh [--home DIR] [--dry-run] [EXTRA_DIR...]
+Usage: spotlight-exclusions.sh [--home DIR] [--dry-run] [--reload] [EXTRA_DIR...]
 
 Add ~/dev, ~/repos, and default workspace/worktree directories under DIR
 (default: $HOME) to Spotlight's VolumeConfiguration.plist Exclusions list.
@@ -86,10 +90,11 @@ for d in ${extra_dirs[@]+"${extra_dirs[@]}"}; do
 done
 
 if [[ -d /System/Volumes/Data ]]; then
-	plist="/System/Volumes/Data/.Spotlight-V100/VolumeConfiguration.plist"
+	vol="/System/Volumes/Data"
 else
-	plist="/.Spotlight-V100/VolumeConfiguration.plist"
+	vol="/"
 fi
+plist="${vol%/}/.Spotlight-V100/VolumeConfiguration.plist"
 
 run_root() {
 	if [[ "$EUID" -eq 0 ]]; then
@@ -128,11 +133,12 @@ done
 
 if ((${#added[@]} == 0)); then
 	echo "Spotlight exclusions already up to date for ${target_home}."
-	exit 0
+	((reload)) || exit 0
+else
+	echo "Added Spotlight exclusions:"
+	printf '  %s\n' "${added[@]}"
 fi
 
-echo "Added Spotlight exclusions:"
-printf '  %s\n' "${added[@]}"
-
-echo "Restarting Spotlight metadata server (mds)..."
-run_root launchctl kickstart -k system/com.apple.metadata.mds
+echo "Reloading Spotlight for ${vol}..."
+run_root mdutil -i off "$vol" >/dev/null
+run_root mdutil -i on "$vol" >/dev/null
