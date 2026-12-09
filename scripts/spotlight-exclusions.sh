@@ -116,6 +116,11 @@ if ! run_root test -f "$plist"; then
 	exit 1
 fi
 
+if ! run_root /usr/bin/plutil -lint "$plist" >/dev/null 2>&1; then
+	echo "Cannot read ${plist}: grant Full Disk Access to this terminal/SSH host in System Settings -> Privacy & Security -> Full Disk Access, then re-run." >&2
+	exit 2
+fi
+
 existing="$(run_root /usr/libexec/PlistBuddy -c "Print :Exclusions" "$plist" 2>/dev/null | sed -n 's/^    //p' || true)"
 
 added=()
