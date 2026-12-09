@@ -50,11 +50,24 @@ exclude = [".DS_Store"]
 
 # Self-updating standalone CLIs use native installers (not Homebrew/mise).
 # PATH is managed by home/.zshrc, so keep the installer from editing that tracked file.
+#
+# Pi packages cannot live in merge/pi-settings.json: mise's JSON merge replaces arrays,
+# so a managed "packages" list would clobber locally installed packages. Install them
+# with the idempotent `pi install` command instead. Pi is a native installer CLI, so skip
+# the step on hosts where it is not present yet (the next bootstrap picks it up).
 [tasks.bootstrap]
-description = "Install self-updating standalone CLIs (OpenCode)"
+description = "Install self-updating standalone CLIs (OpenCode) and Pi extensions"
 run = '''
 if [ ! -x "$HOME/.opencode/bin/opencode" ]; then
   curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
+fi
+
+pi_bin="$(command -v pi || true)"
+if [ -z "$pi_bin" ] && [ -x "$HOME/.pi/agent/bin/pi" ]; then
+  pi_bin="$HOME/.pi/agent/bin/pi"
+fi
+if [ -n "$pi_bin" ]; then
+  "$pi_bin" install npm:@plannotator/pi-extension
 fi
 '''
 
