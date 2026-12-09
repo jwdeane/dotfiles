@@ -210,6 +210,9 @@ sudo launchctl asuser "$AGENT_UID" sudo -u "$AGENT_USER" NONINTERACTIVE=1 \
 	"${LIBEXEC}/mighty-agent-prefs.sh"
 sudo defaults write "${prefs}/ByHost/com.apple.screensaver.${hw_uuid}" idleTime -int 0
 
+# Exclude agent dev/repo/workspace dirs from Spotlight indexing.
+"${HERE}/spotlight-exclusions.sh" --home "$AGENT_HOME"
+
 # --- voxl -------------------------------------------------------------------
 echo "Installing voxl to ${VOXL}..."
 sudo mkdir -p "$(dirname "$VOXL")"
