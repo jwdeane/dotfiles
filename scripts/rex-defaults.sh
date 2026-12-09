@@ -24,5 +24,5 @@ w Workspace.lightThemeID -string merino-light
 w Workspace.inactivePaneFadeMode -string both
 w Workspace.paneDensity -string compact
 w Workspace.tabIconTintMode -string off
-w Workspace.terminalFontName -string "JetBrainsMono Nerd Font Mono"
+w Workspace.terminalFontName -string "OpenMono Nerd"
 w Workspace.usesStandardInactiveWindowPaneStyles -bool true

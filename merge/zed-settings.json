@@ -76,7 +76,7 @@
   "buffer_font_family": "JetBrainsMono Nerd Font Mono",
   "terminal": {
     "dock": "right",
-    "font_family": "JetBrainsMono Nerd Font Mono",
+    "font_family": "OpenMono Nerd",
     "font_size": 13
   },
   "theme": {

@@ -42,6 +42,9 @@ done
 # Keep the unattended confirmation from granting trust to project configs.
 MISE_PARANOID=config mise bootstrap --only dotfiles,tools --yes
 
+# Terminal font used by Rex and Zed (not available as a Homebrew cask).
+"$repo/scripts/openmono-fonts.sh"
+
 # Reuse the shared app when available. Otherwise install without admin access.
 if [[ ! -d /Applications/ChatGPT.app && ! -d "$HOME/Applications/ChatGPT.app" ]]; then
 	MISE_PARANOID=config MISE_BREW_CASK_OPT_APPDIR="$HOME/Applications" \

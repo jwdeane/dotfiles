@@ -56,8 +56,10 @@ exclude = [".DS_Store"]
 # with the idempotent `pi install` command instead. Pi is a native installer CLI, so skip
 # the step on hosts where it is not present yet (the next bootstrap picks it up).
 [tasks.bootstrap]
-description = "Install self-updating standalone CLIs (OpenCode) and Pi extensions"
+description = "Install self-updating standalone CLIs (OpenCode), Pi extensions, and fonts"
 run = '''
+~/.dotfiles/scripts/openmono-fonts.sh
+
 if [ ! -x "$HOME/.opencode/bin/opencode" ]; then
   curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
 fi
@@ -96,6 +98,10 @@ for cask in anomalyco/tap/hex nkzw-tech/tap/codiff; do
 done
 mise install
 """
+
+[tasks."dot:fonts"]
+description = "Install the OpenMono Nerd terminal fonts"
+run = "~/.dotfiles/scripts/openmono-fonts.sh"
 
 [tasks."dot:rex"]
 description = "Apply Rex app preferences (skip onboarding, Remote Control, theme, font, density)"
