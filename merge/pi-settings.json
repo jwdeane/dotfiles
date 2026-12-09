@@ -1,4 +1,6 @@
 {
+  "defaultProvider": "opencode-go",
+  "defaultModel": "deepseek-v4.1-flash",
   "extensions": [
     "~/.local/share/opencode-console/cli/pi-extension.js"
   ]
