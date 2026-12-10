@@ -18,7 +18,7 @@ Installs Homebrew and `mise`, clones this repo to `~/.dotfiles`, and runs `mise 
 ~/.dotfiles/
 ├── home/        # Symlinked into ~
 ├── packages/    # Symlinked into ~/.config/mise/conf.d/ (brew, casks, mise tools)
-├── hosts/       # Per-host file overlays (e.g. hosts/mighty/)
+├── hosts/       # Per-host file overlays (selected by MISE_ENV)
 ├── profiles/    # Account-specific mise configuration (e.g. Mighty agent)
 ├── merge/       # Partial JSON/JSONC merges (~/.claude/settings.json, ~/.config/zed/settings.json, ~/.pi/agent/settings.json)
 ├── scripts/     # Setup and automation helpers
@@ -43,9 +43,9 @@ mise run dot:doctor    # check loaded mise configs and mise doctor
 
 Shell aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 
-## Mighty Remote Desktop (`voxl` + Rex)
+## Mighty Agent Host (Rex)
 
-`mighty` streams a desktop over Tailscale using [voxl](https://crates.io/crates/voxl-server) under a dedicated `agent` user (no Apple ID or Wallet) so macOS doesn't force screen lock and can auto-login after a reboot.
+`mighty` runs a dedicated `agent` user (no Apple ID or Wallet) so macOS doesn't force screen lock and can auto-login after a reboot, with Rex serving terminals over its own Tailscale node. There is no browser desktop stream: reach the desktop over VNC (`vnc://mighty`).
 
 > **Note:** Auto-login requires FileVault to be off, so the disk is not encrypted at rest.
 
@@ -53,15 +53,12 @@ Shell aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 
 - `agent` is a standard user (no `sudo`), and your home on `mighty` is made `0700`.
 - `mighty`'s tailnet node is the agent host (`tag:agent-host`, tailnet policy in gubbins, D35): from `mighty`, anyone can only Tailscale-SSH to the servers (`tag:deploy-target`) as root, the same as an Amp orb. Your other devices still reach `mighty`. The agent's Rex node (`tag:rex`) initiates nothing.
-- A per-user pf rule (LaunchDaemon `dev.dotfiles.agent-lan`) refuses `agent`'s TCP to LAN addresses, so it can't go around the tailnet. Your own LAN SSH from `mighty` is unaffected; tailnet admin of other devices happens from mair.
-- The one LAN exception is the fallback if Tailscale is down: SSH to the hosts in `MIGHTY_AGENT_LAN_SSH`, with the key in `MIGHTY_AGENT_SSH_KEY`. On the homelab servers that key only powers off.
+- Fallback SSH if Tailscale is down: `MIGHTY_AGENT_LAN_SSH` seeds `known_hosts` and `MIGHTY_AGENT_SSH_KEY` installs the key (on the homelab servers that key only powers off).
 
 ### Initial setup (on `mighty`)
 
 ```bash
 mise run mighty:tailscaled   # once, locally: migrate Tailscale app -> tailscaled system daemon
-mise run mighty:voxl-setup   # install voxl-server and expose :6901 via Tailscale Serve
-voxlctl stop                 # free :6901 if running under your own user
 mise run mighty:agent-user   # create agent user, seed prefs, disable sleep/FileVault, set auto-login
 ```
 
@@ -72,16 +69,14 @@ mise run mighty:agent-user   # create agent user, seed prefs, disable sleep/File
 
 ### Remote setup (from another Mac)
 
-Once `tailscaled` and `voxl-setup` are done, you can run or re-run the `agent` setup over SSH from another Mac with `mise run mighty:agent-user:remote` (private overlay; wraps [mighty-agent-user-remote.sh](scripts/mighty-agent-user-remote.sh)). It verifies both checkouts match, mints a 15-minute single-use `tag:rex` auth key locally via [ts-authkey](home/.local/bin/ts-authkey) (so `mighty` never stores a Tailscale credential), runs `mighty:agent-user:fnox` on `mighty`, and points your `mighty-agent` Rex host at the enrolled node (`mighty-agent-rex`).
+Once `tailscaled` is done, you can run or re-run the `agent` setup over SSH from another Mac with `mise run mighty:agent-user:remote` (private overlay; wraps [mighty-agent-user-remote.sh](scripts/mighty-agent-user-remote.sh)). It verifies both checkouts match, mints a 15-minute single-use `tag:rex` auth key locally via [ts-authkey](home/.local/bin/ts-authkey) (so `mighty` never stores a Tailscale credential), runs `mighty:agent-user:fnox` on `mighty`, and points your `mighty-agent` Rex host at the enrolled node (`mighty-agent-rex`).
 
 ### One-time setup after first reboot
 
 Connect via `vnc://mighty` as `agent`:
 
 1. Skip Apple Account sign-in (**Other Sign-In Options → Skip**) and decline FileVault.
-2. In **System Settings → Privacy & Security**, add `/usr/local/bin/voxl` (**+**, then `Cmd-Shift-G`) to **Device Control and Data Access** and **Screen & System Audio Recording** (authenticate with your admin account).
-3. Run `voxl-enable` in Terminal to persistently enable and start the voxl LaunchAgent.
-4. *(Optional)* Run `/usr/local/libexec/dotfiles/mighty-agent-prefs.sh` to apply the plain black wallpaper (skipped during non-interactive seeding) and check if **Reduce motion** / **Reduce transparency** need toggling in **System Settings → Accessibility**.
+2. *(Optional)* Run `/usr/local/libexec/dotfiles/mighty-agent-prefs.sh` to apply the plain black wallpaper (skipped during non-interactive seeding) and check if **Reduce motion** / **Reduce transparency** need toggling in **System Settings → Accessibility**.
 
 Rex runs its own per-user Tailscale node; `mighty:agent-user` installs a login LaunchAgent (`rex-tailscale-on`) to bring it up each session. See [mighty-agent-user.sh](scripts/mighty-agent-user.sh) for environment variables and overrides.
 

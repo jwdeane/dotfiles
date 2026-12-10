@@ -5,10 +5,9 @@
 #   - grants it a FileVault secure token
 #   - pre-seeds its home: Setup Assistant done, no screen lock, no screen saver,
 #     plus desktop prefs from mighty-agent-prefs.sh (dark mode, Rex, Dock, widgets)
-#   - installs voxl system-wide + a LaunchAgent that streams its session at login
 #   - a login LaunchAgent that opens Rex and serves it over Rex's own Tailscale node
 #   - disables system sleep, disables FileVault, then enables auto-login
-# so mighty comes back to a streamable desktop unattended after any reboot.
+# so mighty comes back unattended after any reboot.
 #
 # Trust is one-way: you can reach the agent, the agent can't reach you.
 #   - standard user: no sudo, no writes to /Applications
@@ -16,14 +15,10 @@
 #   - the tailnet decides the rest: mighty's node is tag:agent-host, which may
 #     only Tailscale-SSH to servers (gubbins D35), and the agent's Rex node is
 #     tag:rex, which initiates nothing
-#   - pf refuses the agent's TCP to LAN addresses, so it can't go around the
-#     tailnet (LaunchDaemon dev.dotfiles.agent-lan, reloaded if pf drops it),
-#     except SSH to the hosts in MIGHTY_AGENT_LAN_SSH (below)
 #
 # Not automatable (verified in a Lume VM, macOS 27): one console session as the
-# new user to dismiss the "Sign in to your Apple Account" Setup Assistant and
-# grant voxl Screen Recording + Accessibility (TCC grants are per user). The
-# Apple Account window may reappear at later logins; voxl still streams.
+# new user to dismiss the "Sign in to your Apple Account" Setup Assistant. The
+# Apple Account window may reappear at later logins.
 #
 # Run as your normal admin user. Idempotent: re-run until it reports complete
 # (FileVault decryption must finish before auto-login can be set).
@@ -40,11 +35,11 @@
 # deleted once used. Node name: MIGHTY_REX_HOSTNAME.
 #
 # LAN SSH fallback for when Tailscale is down (e.g. servers' poweroff accounts):
-# MIGHTY_AGENT_LAN_SSH lists LAN addresses the agent may still reach on tcp:22.
-# Their host keys are copied from your known_hosts into the agent's (else
-# ssh-keyscan, trust on first use). MIGHTY_AGENT_SSH_KEY, a private key (e.g.
-# from fnox, like the passwords), is installed as ~agent/.ssh/
-# MIGHTY_AGENT_SSH_KEY_NAME (default id_ed25519); unset leaves the agent's as is.
+# MIGHTY_AGENT_LAN_SSH lists LAN addresses whose host keys are copied from your
+# known_hosts into the agent's (else ssh-keyscan, trust on first use).
+# MIGHTY_AGENT_SSH_KEY, a private key (e.g. from fnox, like the passwords), is
+# installed as ~agent/.ssh/MIGHTY_AGENT_SSH_KEY_NAME (default id_ed25519); unset
+# leaves the agent's as is.
 #
 # MIGHTY_AGENT_OP_TOKEN, a 1Password service-account token (read-only, for the
 # agent's tools), is written as OP_SERVICE_ACCOUNT_TOKEN=... to ~agent/
@@ -62,10 +57,6 @@ LIBEXEC="/usr/local/libexec/dotfiles"
 AGENT_USER="${MIGHTY_AGENT_USER:-agent}"
 AGENT_NAME="${MIGHTY_AGENT_FULLNAME:-$AGENT_USER}"
 ADMIN_USER="${USER}"
-VOXL_SRC="${VOXL_BIN:-$HOME/.cargo/bin/voxl}"
-VOXL="/usr/local/bin/voxl"
-VOXL_PORT="6901"
-LABEL="dev.voxl.server"
 REX_TS_LABEL="dev.dotfiles.rex-tailscale"
 REX_TS_HOSTNAME="${MIGHTY_REX_HOSTNAME:-mighty-${AGENT_USER}-rex}"
 REX_TS_TAG="${MIGHTY_REX_TS_TAG:-tag:rex}"
@@ -99,11 +90,6 @@ if grep -Eq '^[[:space:]]*auth[[:space:]].*pam_tid\.so' /etc/pam.d/sudo_local 2>
 	echo "Turning off Touch ID for sudo (passwords only on mighty)..."
 	sudo sed -i '' -E 's/^([[:space:]]*auth[[:space:]].*pam_tid\.so)/#\1/' /etc/pam.d/sudo_local
 	sudo chmod 444 /etc/pam.d/sudo_local
-fi
-
-if [[ ! -x "$VOXL_SRC" ]]; then
-	echo "voxl not found at ${VOXL_SRC}; run 'mise run mighty:voxl-setup' first" >&2
-	exit 1
 fi
 
 # --- user -------------------------------------------------------------------
@@ -156,7 +142,7 @@ fi
 echo "Seeding ${AGENT_HOME} preferences..."
 prefs="${AGENT_HOME}/Library/Preferences"
 hw_uuid="$(ioreg -rd1 -c IOPlatformExpertDevice | awk -F'"' '/IOPlatformUUID/{print $4}')"
-sudo mkdir -p "${prefs}/ByHost" "${AGENT_HOME}/Library/LaunchAgents" "${AGENT_HOME}/Library/Logs/voxl"
+sudo mkdir -p "${prefs}/ByHost" "${AGENT_HOME}/Library/LaunchAgents"
 
 for key in DidSeeCloudSetup DidSeePrivacy DidSeeSiriSetup DidSeeTouchIDSetup \
 	DidSeeTrueToneSetup DidSeeAppearanceSetup DidSeeScreenTime DidSeeAccessibility \
@@ -210,72 +196,11 @@ sudo launchctl asuser "$AGENT_UID" sudo -u "$AGENT_USER" NONINTERACTIVE=1 \
 	"${LIBEXEC}/mighty-agent-prefs.sh"
 sudo defaults write "${prefs}/ByHost/com.apple.screensaver.${hw_uuid}" idleTime -int 0
 
-# --- voxl -------------------------------------------------------------------
-echo "Installing voxl to ${VOXL}..."
-sudo mkdir -p "$(dirname "$VOXL")"
-sudo install -m 755 "$VOXL_SRC" "$VOXL"
-
-tailscale_bin="$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)"
-host="${VOXL_HOST:-$("$tailscale_bin" status --json 2>/dev/null | jq -r '.Self.DNSName // empty' | sed 's/\.$//' || true)}"
-if [[ -z "$host" ]]; then
-	echo "Unable to determine Tailscale DNSName; set VOXL_HOST" >&2
-	exit 1
-fi
-
-# voxl runs directly (not under caffeinate) so TCC attributes Screen Recording /
-# Accessibility to voxl itself; sleep is disabled system-wide via pmset below.
-# Shipped Disabled so it doesn't spam permission prompts (KeepAlive respawns)
-# before the grants exist; `voxl-enable` (as the agent) flips launchd's
-# persistent override on and starts it, surviving later re-runs of this script.
-plist="${AGENT_HOME}/Library/LaunchAgents/${LABEL}.plist"
-sudo tee "$plist" >/dev/null <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>Label</key>
-	<string>${LABEL}</string>
-	<key>Disabled</key>
-	<true/>
-	<key>ProgramArguments</key>
-	<array>
-		<string>${VOXL}</string>
-		<string>--port=${VOXL_PORT}</string>
-		<string>--allowed-hosts</string>
-		<string>${host}</string>
-		<string>--enable-basic-auth=false</string>
-	</array>
-	<key>RunAtLoad</key>
-	<true/>
-	<key>KeepAlive</key>
-	<true/>
-	<key>ThrottleInterval</key>
-	<integer>10</integer>
-	<key>LimitLoadToSessionType</key>
-	<string>Aqua</string>
-	<key>StandardOutPath</key>
-	<string>${AGENT_HOME}/Library/Logs/voxl/voxl.log</string>
-	<key>StandardErrorPath</key>
-	<string>${AGENT_HOME}/Library/Logs/voxl/voxl.log</string>
-</dict>
-</plist>
-EOF
-
-sudo tee /usr/local/bin/voxl-enable >/dev/null <<EOF
-#!/bin/sh
-# Run as '${AGENT_USER}' after granting ${VOXL} its Privacy permissions.
-set -e
-domain="gui/\$(id -u)"
-launchctl enable "\${domain}/${LABEL}"
-launchctl bootstrap "\${domain}" "\${HOME}/Library/LaunchAgents/${LABEL}.plist" 2>/dev/null ||
-	launchctl kickstart -k "\${domain}/${LABEL}"
-launchctl print "\${domain}/${LABEL}" | grep -E '^\s+state ='
-EOF
-sudo chmod 755 /usr/local/bin/voxl-enable
-
 # --- Rex over Tailscale -------------------------------------------------------
 # `rex server tailscale on` lasts only until Rex's server restarts, so a login
 # LaunchAgent re-runs it each session (and does the first enrollment).
+tailscale_bin="$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)"
+host="$("$tailscale_bin" status --json 2>/dev/null | jq -r '.Self.DNSName // empty' | sed 's/\.$//' || true)"
 echo "Installing Rex Tailscale login hook..."
 sudo install -m 755 "${HERE}/rex-tailscale-on.sh" /usr/local/bin/rex-tailscale-on
 rex_plist="${AGENT_HOME}/Library/LaunchAgents/${REX_TS_LABEL}.plist"
@@ -333,8 +258,7 @@ sudo chown -R "${AGENT_UID}:${AGENT_GID}" \
 	"${prefs}/com.apple.screensaver.plist" \
 	"${prefs}/ByHost/com.apple.screensaver.${hw_uuid}.plist" \
 	"${prefs}/ByHost/com.apple.loginwindow.${hw_uuid}.plist" \
-	"${AGENT_HOME}/Library/LaunchAgents" \
-	"${AGENT_HOME}/Library/Logs/voxl"
+	"${AGENT_HOME}/Library/LaunchAgents"
 
 # Agent already logged in (re-run): load the Rex hook now instead of at next login.
 if sudo launchctl print "gui/${AGENT_UID}" >/dev/null 2>&1; then
@@ -342,83 +266,21 @@ if sudo launchctl print "gui/${AGENT_UID}" >/dev/null 2>&1; then
 	sudo launchctl bootstrap "gui/${AGENT_UID}" "$rex_plist"
 fi
 
-# --- no LAN for the agent (except SSH to MIGHTY_AGENT_LAN_SSH) ------------------
-# pf matches sockets by local user. TCP to LAN and link-local addresses is
-# refused for the agent (including this Mac's own LAN address); UDP stays open
-# for DNS and direct WireGuard paths of its Rex node; the tailnet (100.64/10)
-# is left to the policy. Undo: sudo launchctl bootout system/dev.dotfiles.agent-lan;
-# sudo pfctl -a com.apple/250.dotfiles.agent-lan -F all
+# Earlier versions installed a per-user pf LAN block: remove it if present.
 LAN_LABEL="dev.dotfiles.agent-lan"
 LAN_ANCHOR="com.apple/250.dotfiles.agent-lan"
 LAN_LOADER="${LIBEXEC}/agent-lan"
-read -ra LAN_SSH <<<"${MIGHTY_AGENT_LAN_SSH:-}"
-lan_pass=""
-if ((${#LAN_SSH[@]})); then
-	lan_pass="pass out quick proto tcp to { ${LAN_SSH[*]} } port 22 user ${AGENT_UID}"
-	echo "Blocking '${AGENT_USER}' from LAN TCP, except SSH to ${LAN_SSH[*]}..."
-else
-	echo "Blocking '${AGENT_USER}' from LAN TCP..."
-fi
-sudo tee "$LAN_LOADER" >/dev/null <<EOF
-#!/bin/sh
-# Load the agent's LAN block into pf anchor ${LAN_ANCHOR} if missing, and keep
-# pf enabled (LaunchDaemon ${LAN_LABEL}, from mighty-agent-user.sh). --force reloads.
-if [ "\$1" = --force ] || [ -z "\$(/sbin/pfctl -a ${LAN_ANCHOR} -s rules 2>/dev/null)" ]; then
-	/sbin/pfctl -a ${LAN_ANCHOR} -f - 2>&1 <<'RULES' | grep -v -e ALTQ -e 'flushing of rules' -e 'startup' -e pf.conf -e '^$'
-${lan_pass}
-block return out quick proto tcp to { 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fc00::/7 fe80::/10 } user ${AGENT_UID}
-RULES
-fi
-/sbin/pfctl -s info 2>/dev/null | grep -q 'Status: Enabled' || /sbin/pfctl -E >/dev/null 2>&1
-exit 0
-EOF
-sudo chmod 755 "$LAN_LOADER"
 lan_plist="/Library/LaunchDaemons/${LAN_LABEL}.plist"
-sudo tee "$lan_plist" >/dev/null <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>Label</key>
-	<string>${LAN_LABEL}</string>
-	<key>ProgramArguments</key>
-	<array>
-		<string>${LAN_LOADER}</string>
-	</array>
-	<key>RunAtLoad</key>
-	<true/>
-	<key>StartInterval</key>
-	<integer>300</integer>
-	<key>StandardOutPath</key>
-	<string>/var/log/${LAN_LABEL}.log</string>
-	<key>StandardErrorPath</key>
-	<string>/var/log/${LAN_LABEL}.log</string>
-</dict>
-</plist>
-EOF
-sudo chown root:wheel "$lan_plist"
-sudo chmod 644 "$lan_plist"
-sudo launchctl bootout "system/${LAN_LABEL}" 2>/dev/null || true
-sudo launchctl bootstrap system "$lan_plist"
-sudo "$LAN_LOADER" --force
-# Check it bites: you reach this Mac's own sshd on its LAN address, the agent doesn't.
-lan_ip="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)"
-if [[ -n "$lan_ip" ]] && /usr/bin/nc -z -G 3 "$lan_ip" 22 >/dev/null 2>&1; then
-	if sudo -u "$AGENT_USER" /usr/bin/nc -z -G 3 "$lan_ip" 22 >/dev/null 2>&1; then
-		echo "  WARNING: '${AGENT_USER}' still reaches ${lan_ip}:22 (pf rule not active?)" >&2
-	else
-		echo "  ok: '${AGENT_USER}' refused on ${lan_ip}:22"
-	fi
+if [[ -f "$lan_plist" || -f "$LAN_LOADER" ]] ||
+	[[ -n "$(sudo /sbin/pfctl -a "$LAN_ANCHOR" -s rules 2>/dev/null || true)" ]]; then
+	echo "Removing legacy '${LAN_LABEL}' pf LAN block..."
+	sudo launchctl bootout "system/${LAN_LABEL}" 2>/dev/null || true
+	sudo rm -f "$lan_plist" "$LAN_LOADER"
+	sudo /sbin/pfctl -a "$LAN_ANCHOR" -F all >/dev/null 2>&1 || true
 fi
-for h in "${LAN_SSH[@]}"; do
-	if sudo -u "$AGENT_USER" /usr/bin/nc -z -G 3 "$h" 22 >/dev/null 2>&1; then
-		echo "  ok: '${AGENT_USER}' reaches ${h}:22"
-	else
-		echo "  WARNING: '${AGENT_USER}' can't reach ${h}:22" >&2
-	fi
-done
 
 # --- LAN SSH key and host keys -------------------------------------------------
+read -ra LAN_SSH <<<"${MIGHTY_AGENT_LAN_SSH:-}"
 ssh_dir="${AGENT_HOME}/.ssh"
 if ((${#LAN_SSH[@]})) || [[ -n "${MIGHTY_AGENT_SSH_KEY:-}" ]]; then
 	sudo install -d -m 700 -o "$AGENT_UID" -g "$AGENT_GID" "$ssh_dir"
@@ -523,22 +385,7 @@ fi
 
 # Report what is actually live, so a re-run lists only the steps still needed.
 echo "Complete: after a reboot mighty auto-logs in '${AGENT_USER}'."
-if pgrep -u "$AGENT_USER" -f "${VOXL} --port" >/dev/null; then
-	echo "  - voxl: streaming as '${AGENT_USER}' at https://${host}/"
-else
-	cat <<EOF
-  - voxl: not running as '${AGENT_USER}'. One-time, as '${AGENT_USER}' at the console
-    (vnc://): skip Apple Account sign-in (Other Sign-In Options -> Skip), decline
-    FileVault, then in System Settings -> Privacy & Security add ${VOXL} ("+",
-    Cmd-Shift-G) to Device Control and Data Access + Screen & System Audio
-    Recording (authenticate as ${ADMIN_USER}: ${AGENT_USER} is not an admin), and
-    run: voxl-enable
-EOF
-fi
-if pgrep -u "$ADMIN_USER" -f "voxl --port" >/dev/null; then
-	echo "  - ${ADMIN_USER}'s voxl holds :${VOXL_PORT}: run voxlctl stop before rebooting."
-fi
-rex_name="${REX_TS_HOSTNAME}.${host#*.}"
+rex_name="${REX_TS_HOSTNAME}${host:+.${host#*.}}"
 if sudo test -s "${rex_dir}/tsnet/node/tailscaled.state"; then
 	echo "  - Rex: on the tailnet as ${rex_name}"
 elif sudo test -s "${rex_dir}/tailscale-authkey"; then

@@ -51,7 +51,7 @@ for item in "reduceMotion:Motion:Reduce motion" "reduceTransparency:Display:Redu
 		manual+=("System Settings -> Accessibility -> ${pane} -> turn on '${label}'")
 done
 
-# Silence UI sounds and alerts (voxl can stream audio).
+# Silence UI sounds and alerts for the unattended desktop.
 defaults write -g com.apple.sound.uiaudio.enabled -int 0
 defaults write -g com.apple.sound.beep.feedback -int 0
 defaults write -g com.apple.sound.beep.volume -float 0

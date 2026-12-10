@@ -1,9 +1,9 @@
 # Host overlay for `mighty` (loaded automatically when MISE_ENV=mighty).
-# Deploys hosts/mighty/ (voxlctl); tasks: mighty:voxl-setup, mighty:agent-user;
-# ~/Library/LaunchAgents/com.ampcode.orb-provider.plist is left running untouched.
+# Tasks: mighty:agent-user, mighty:tailscaled; ~/Library/LaunchAgents/com.ampcode.orb-provider.plist
+# is left running untouched.
 
 [bootstrap]
-dotfile_groups = ["home", "packages", "mighty"]
+dotfile_groups = ["home", "packages"]
 
 # Host package exception: tailscaled (system daemon, runs before login) instead of
 # the shared-list Tailscale app, so the tailnet survives auto-login as `agent`.
@@ -11,18 +11,8 @@ dotfile_groups = ["home", "packages", "mighty"]
 [bootstrap.packages]
 "brew:tailscale" = "latest"
 
-[dotfile_groups.mighty]
-root = "hosts/mighty"
-target = "~"
-mode = "symlink-each"
-exclude = ["README.md", ".DS_Store"]
-
-[tasks."mighty:voxl-setup"]
-description = "Install voxl-server 0.4.0 and configure Tailscale Serve '/' -> :6901 on mighty"
-run = "~/.dotfiles/scripts/mighty-voxl.sh"
-
 [tasks."mighty:agent-user"]
-description = "Hands-off remote-work standard user (default 'agent'): prefs, voxl LaunchAgent, no LAN (bar SSH fallback), no sleep, FileVault off + auto-login (re-run until complete)"
+description = "Hands-off remote-work standard user (default 'agent'): prefs, Rex LaunchAgent, no sleep, FileVault off + auto-login (re-run until complete)"
 run = "~/.dotfiles/scripts/mighty-agent-user.sh"
 
 [tasks."mighty:tailscaled"]
