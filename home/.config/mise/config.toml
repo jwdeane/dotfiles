@@ -55,6 +55,10 @@ exclude = [".DS_Store"]
 # so a managed "packages" list would clobber locally installed packages. Install them
 # with the idempotent `pi install` command instead. Pi is a native installer CLI, so skip
 # the step on hosts where it is not present yet (the next bootstrap picks it up).
+#
+# `@opencode/console setup pi` is interactive (it signs in on first use), so bootstrap
+# only re-syncs the workspace config when a Console sign-in already exists; run
+# `mise run dot:opencode` for the interactive install and sign-in.
 [tasks.bootstrap]
 description = "Install self-updating standalone CLIs (OpenCode), Pi extensions, and fonts"
 run = '''
@@ -70,6 +74,14 @@ if [ -z "$pi_bin" ] && [ -x "$HOME/.pi/agent/bin/pi" ]; then
 fi
 if [ -n "$pi_bin" ]; then
   "$pi_bin" install npm:@plannotator/pi-extension
+
+  console_bin="$(command -v opencode-console || true)"
+  if [ -z "$console_bin" ] && [ -x "$HOME/.local/share/opencode-console/cli/opencode-console" ]; then
+    console_bin="$HOME/.local/share/opencode-console/cli/opencode-console"
+  fi
+  if [ -n "$console_bin" ] && "$console_bin" status --json 2>/dev/null | grep -q '"signedIn":true'; then
+    npx -y @opencode/console setup pi || echo "warning: OpenCode Console setup pi failed; run 'mise run dot:opencode'"
+  fi
 fi
 '''
 
@@ -110,11 +122,15 @@ run = "~/.dotfiles/scripts/rex-defaults.sh"
 [tasks."dot:opencode"]
 description = "Install the OpenCode Console CLI and wire it into Pi (interactive sign-in)"
 run = '''
-console="$HOME/.local/share/opencode-console/cli/opencode-console"
-if [ -x "$console" ]; then
-  "$console" setup pi
-else
-  curl -fsSL https://raw.githubusercontent.com/anomalyco/opencode-console-cli/production/install | sh -s -- setup pi
+# npx is the default: it always runs the newest Console CLI. Fall back to the
+# standalone CLI the installer leaves behind when npx is unavailable or offline.
+if ! npx -y @opencode/console setup pi; then
+  console="$HOME/.local/share/opencode-console/cli/opencode-console"
+  if [ -x "$console" ]; then
+    "$console" setup pi
+  else
+    curl -fsSL https://raw.githubusercontent.com/anomalyco/opencode-console-cli/production/install | sh -s -- setup pi
+  fi
 fi
 '''
 

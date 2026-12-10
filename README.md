@@ -32,7 +32,7 @@ mise run dot:diff      # preview pending dotfile changes
 mise run dot:apply     # deploy symlinks, templates, merges, and prune stale entries
 mise run dot:packages  # install Homebrew formulae, casks, tap casks, and mise tools
 mise run dot:skills    # restore public agent skills from ~/skills-lock.json
-mise run dot:opencode  # install the OpenCode Console CLI and wire it into Pi (interactive sign-in)
+mise run dot:opencode  # wire the OpenCode Console CLI (npx default) into Pi (interactive sign-in)
 mise run dot:rex       # apply Rex app prefs (skip onboarding, Remote Control, theme, font, density)
 mise run dot:audit     # run gitleaks, shfmt, and shellcheck via hk
 mise run dot:hooks     # install hk pre-commit and pre-push hooks
