@@ -1,6 +1,8 @@
 ## Communication
 
-When reporting information, be extremely concise; sacrifice grammar for concision.
+- When reporting information, be extremely concise; sacrifice grammar for concision.
+- Never put `#` comments inside copy-and-pasteable shell command blocks; put explanations in prose outside the block (interactive `zsh` rejects `#` comments).
+- Keep copy-and-pasteable commands and code mindful of line breaks so copying and pasting always succeeds (no accidental hard-wrapping or broken multi-line continuations).
 
 ## Verification
 
