@@ -1,6 +1,0 @@
-# Host overlay for `mair` (loaded automatically when MISE_ENV=mair).
-
-# Host package exception: mair uses the Tailscale standalone app (GUI, per-session);
-# mighty runs the tailscaled system daemon instead (see config.mighty.toml).
-[bootstrap.packages]
-"brew-cask:tailscale-app" = "latest"
