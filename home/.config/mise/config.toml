@@ -84,6 +84,11 @@ if [ -n "$pi_bin" ]; then
     npx -y @opencode/console setup pi || echo "warning: OpenCode Console setup pi failed; run 'mise run dot:opencode'"
   fi
 fi
+# Drop tool versions no tracked config selects, and their shims. A leftover shim
+# (e.g. a stale mise `1password` shadowing Homebrew's `op`) re-enters mise and
+# re-applies directory env, so it can override a task's own environment.
+mise prune --tools
+mise reshim
 '''
 
 [tasks."dot:status"]
@@ -103,13 +108,15 @@ description = "Deploy dotfiles and prune stale group symlinks"
 run = "mise dot apply --prune"
 
 [tasks."dot:packages"]
-description = "Apply declared Homebrew packages, casks, tap casks, and mise tools"
+description = "Apply declared Homebrew packages, casks, tap casks, and mise tools; prune unused tool versions and their shims"
 run = """
 mise bootstrap packages apply -y
 for cask in anomalyco/tap/hex nkzw-tech/tap/codiff; do
   brew list --cask "${cask##*/}" >/dev/null 2>&1 || brew install --cask "$cask"
 done
 mise install
+mise prune --tools
+mise reshim
 """
 
 [tasks."dot:fonts"]
