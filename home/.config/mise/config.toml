@@ -60,9 +60,10 @@ exclude = [".DS_Store"]
 # only re-syncs the workspace config when a Console sign-in already exists; run
 # `mise run dot:opencode` for the interactive install and sign-in.
 [tasks.bootstrap]
-description = "Install self-updating standalone CLIs (OpenCode), Pi extensions, and fonts"
+description = "Install self-updating standalone CLIs (OpenCode), Pi extensions, fonts, and bat cache"
 run = '''
 ~/.dotfiles/scripts/openmono-fonts.sh
+~/.dotfiles/scripts/bat-rebuild.sh || echo "warning: bat cache rebuild failed; run 'mise run dot:bat'"
 
 if [ ! -x "$HOME/.opencode/bin/opencode" ]; then
   curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
@@ -114,6 +115,10 @@ mise install
 [tasks."dot:fonts"]
 description = "Install the OpenMono Nerd terminal fonts"
 run = "~/.dotfiles/scripts/openmono-fonts.sh"
+
+[tasks."dot:bat"]
+description = "Rebuild bat's syntax/theme cache when bat was upgraded or custom syntaxes changed"
+run = "~/.dotfiles/scripts/bat-rebuild.sh"
 
 [tasks."dot:rex"]
 description = "Apply Rex app preferences (skip onboarding, Remote Control, theme, font, density)"
