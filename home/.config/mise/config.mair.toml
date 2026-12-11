@@ -1,0 +1,7 @@
+# Host overlay for `mair` (loaded when MISE_ENV=mair; see ~/.zshenv auto-detect).
+
+# Host package exception: mair runs the Tailscale standalone app (macsys network
+# extension, per-user GUI); mighty runs the tailscaled system daemon instead
+# (see config.mighty.toml).
+[bootstrap.packages]
+"brew-cask:tailscale-app" = "latest"

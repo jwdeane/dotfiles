@@ -1,3 +1,14 @@
+# Auto-detect MISE_ENV from the macOS LocalHostName so the host overlays
+# (~/.config/mise/config.<host>.toml) load: the only host-specific package
+# exception left is Tailscale (app on mair, tailscaled daemon on mighty).
+if [[ -z "${MISE_ENV:-}" && "$(uname -s)" == "Darwin" ]]; then
+  _mise_host=$(scutil --get LocalHostName 2>/dev/null || hostname -s)
+  case "$_mise_host" in
+    mair|mighty) export MISE_ENV="$_mise_host" ;;
+  esac
+  unset _mise_host
+fi
+
 export ZDR_CMD=1
 
 # Vite+ bin (https://viteplus.dev)

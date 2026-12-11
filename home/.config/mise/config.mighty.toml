@@ -1,0 +1,20 @@
+# Host overlay for `mighty` (loaded when MISE_ENV=mighty; see ~/.zshenv auto-detect).
+
+# Host package exception: mighty runs the open-source tailscaled system daemon
+# (starts at boot, independent of which user is logged in) instead of the
+# Tailscale app (config.mair.toml), so remote access survives auto-login.
+[bootstrap.packages]
+"brew:tailscale" = "latest"
+
+# One-time: registers /Library/LaunchDaemons/com.tailscale.tailscaled.plist via
+# tailscaled's own installer (needs sudo), then prints login state. Bootstrap only
+# installs the formula; it never starts root daemons by itself.
+[tasks."mighty:tailscaled"]
+description = "Install the tailscaled system daemon (runs at boot, before login) and show login state"
+run = '''
+if ! sudo launchctl print system/com.tailscale.tailscaled >/dev/null 2>&1; then
+  sudo "$(brew --prefix)/bin/tailscaled" install-system-daemon
+  sleep 2
+fi
+tailscale status --self --peers=false || echo "Not logged in: run 'sudo tailscale up' (add accept-routes/advertise-routes as this host needs)"
+'''
