@@ -27,12 +27,19 @@ fi
 # Hide syntax files that break bat (ref: https://hynek.me/til/bat-justfile/).
 # Sparse checkout keeps the clone clean, so `mise bootstrap` can still update it;
 # deleting the files left it dirty and stuck on the next upstream change.
+# Only re-apply when the patterns differ: `sparse-checkout set` rewrites
+# .git/index every run, which would make the staleness check below always fire.
 just_repo="$config_dir/syntaxes/just_sublime"
+hide_patterns=(
+	'/*'
+	'!/Syntax/Embeddings/Python (for Just).sublime-syntax'
+	'!/Syntax/Embeddings/ShellScript (for Just).sublime-syntax'
+)
 if [[ -d "$just_repo/.git" ]]; then
-	git -C "$just_repo" sparse-checkout set --no-cone \
-		'/*' \
-		'!/Syntax/Embeddings/Python (for Just).sublime-syntax' \
-		'!/Syntax/Embeddings/ShellScript (for Just).sublime-syntax'
+	current_patterns="$(git -C "$just_repo" sparse-checkout list 2>/dev/null || true)"
+	if [[ "$current_patterns" != "$(printf '%s\n' "${hide_patterns[@]}")" ]]; then
+		git -C "$just_repo" sparse-checkout set --no-cone "${hide_patterns[@]}"
+	fi
 fi
 
 bat_version="$(bat --version | awk '{print $2}')"
@@ -53,7 +60,7 @@ elif [[ ! -f "$cache_dir/syntaxes.bin" || ! -f "$metadata" ]]; then
 elif [[ "$cached_version" != "$bat_version" ]]; then
 	rebuild=1
 	reason="bat ${cached_version:-unknown} -> ${bat_version}"
-elif [[ -n "$(find "$config_dir/syntaxes" "$theme_dir" -type f -newer "$metadata" -print -quit 2>/dev/null)" ]]; then
+elif [[ -n "$(find "$config_dir/syntaxes" "$theme_dir" -name .git -prune -o -type f -newer "$metadata" -print -quit 2>/dev/null)" ]]; then
 	rebuild=1
 	reason="custom syntaxes/themes changed"
 fi
