@@ -24,11 +24,16 @@ if [[ ! -f "$theme_file" ]]; then
 	curl -fsSL "https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20Mocha.tmTheme" -o "$theme_file"
 fi
 
-# Remove syntax files that break bat
-# ref: https://hynek.me/til/bat-justfile/
-rm -f \
-	"$config_dir/syntaxes/just_sublime/Syntax/Embeddings/Python (for Just).sublime-syntax" \
-	"$config_dir/syntaxes/just_sublime/Syntax/Embeddings/ShellScript (for Just).sublime-syntax"
+# Hide syntax files that break bat (ref: https://hynek.me/til/bat-justfile/).
+# Sparse checkout keeps the clone clean, so `mise bootstrap` can still update it;
+# deleting the files left it dirty and stuck on the next upstream change.
+just_repo="$config_dir/syntaxes/just_sublime"
+if [[ -d "$just_repo/.git" ]]; then
+	git -C "$just_repo" sparse-checkout set --no-cone \
+		'/*' \
+		'!/Syntax/Embeddings/Python (for Just).sublime-syntax' \
+		'!/Syntax/Embeddings/ShellScript (for Just).sublime-syntax'
+fi
 
 bat_version="$(bat --version | awk '{print $2}')"
 cached_version=""
