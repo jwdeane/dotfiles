@@ -6,15 +6,58 @@
 [bootstrap.packages]
 "brew:tailscale" = "latest"
 
-# One-time: registers /Library/LaunchDaemons/com.tailscale.tailscaled.plist via
-# tailscaled's own installer (needs sudo), then prints login state. Bootstrap only
-# installs the formula; it never starts root daemons by itself.
+# Keep the system daemon on the formula's version: `tailscaled install-system-daemon`
+# copies the binary to /usr/local/bin, so a `brew:tailscale` upgrade leaves the
+# daemon execing the stale copy until this converges them.
+[tasks.bootstrap]
+depends_post = ["mighty:tailscaled"]
+
 [tasks."mighty:tailscaled"]
-description = "Install the tailscaled system daemon (runs at boot, before login) and show login state"
+description = "Converge the tailscaled system daemon to the installed Tailscale formula (idempotent)"
 run = '''
-if ! sudo launchctl print system/com.tailscale.tailscaled >/dev/null 2>&1; then
-  sudo "$(brew --prefix)/bin/tailscaled" install-system-daemon
-  sleep 2
+cellar="$(brew --prefix)/opt/tailscale/bin/tailscaled"
+brew list --formula tailscale >/dev/null 2>&1 || brew install tailscale
+if [ ! -x "$cellar" ]; then
+  echo "warning: $cellar missing; run 'brew install tailscale'" >&2
+  exit 1
 fi
-tailscale status --self --peers=false || echo "Not logged in: run 'sudo tailscale up' (add accept-routes/advertise-routes as this host needs)"
+
+want="$("$cellar" --version 2>/dev/null | head -1 | awk '{print $1}')"
+have=""
+if [ -x /usr/local/bin/tailscaled ]; then
+  have="$(/usr/local/bin/tailscaled --version 2>/dev/null | head -1 | awk '{print $1}')"
+fi
+loaded=no
+launchctl print system/com.tailscale.tailscaled >/dev/null 2>&1 && loaded=yes
+
+if [ "$loaded" = yes ] && [ "$have" = "$want" ]; then
+  echo "tailscaled $have is loaded and matches the formula"
+  exit 0
+fi
+
+echo "tailscaled: daemon ${have:-absent}, formula $want, launchd loaded=$loaded"
+
+# A restart drops the tailnet, so never do it from a session it is carrying.
+if [ -n "${SSH_CONNECTION:-}" ] && [ -z "${FORCE:-}" ]; then
+  case "${SSH_CONNECTION%% *}" in
+    100.6[4-9].* | 100.[7-9][0-9].* | 100.1[01][0-9].* | 100.12[0-7].*)
+      echo "warning: connected over the tailnet; re-run locally (or FORCE=1)" >&2
+      exit 0
+      ;;
+  esac
+fi
+
+if ! sudo -n true 2>/dev/null && [ ! -t 0 ]; then
+  echo "warning: sudo needs a password and no terminal is attached; run 'mise run mighty:tailscaled' locally" >&2
+  exit 0
+fi
+
+echo "registering the daemon from the formula (the tailnet drops for a few seconds)..."
+sudo "$cellar" install-system-daemon
+for _ in $(seq 20); do
+  tailscale status --json >/dev/null 2>&1 && break
+  sleep 0.5
+done
+tailscale status --self --peers=false ||
+  echo "Not logged in: run 'sudo tailscale up' with this host's accept-routes/advertise-routes"
 '''
