@@ -11,6 +11,31 @@ fi
 
 export ZDR_CMD=1
 
+# macOS native TLS + Cloudflare Zero Trust root CA for runtimes/CLIs that bypass
+# the macOS System Keychain. Built by `mise run dot:ca` (scripts/cloudflare-ca.sh).
+if [[ "$OSTYPE" == darwin* ]]; then
+  export UV_NATIVE_TLS=true
+  export DENO_TLS_CA_STORE=system
+
+  _cf_ca_cert=""
+  if [[ -r "$HOME/.local/share/cloudflare-ca/cloudflare-ca.pem" ]]; then
+    _cf_ca_cert="$HOME/.local/share/cloudflare-ca/cloudflare-ca.pem"
+  elif [[ -r "/Library/Application Support/Cloudflare/installed_cert.pem" ]]; then
+    _cf_ca_cert="/Library/Application Support/Cloudflare/installed_cert.pem"
+  fi
+  if [[ -n "$_cf_ca_cert" ]]; then
+    export NODE_EXTRA_CA_CERTS="$_cf_ca_cert"
+  fi
+  unset _cf_ca_cert
+
+  if [[ -r "$HOME/.local/share/cloudflare-ca/ca-bundle.pem" ]]; then
+    export SSL_CERT_FILE="$HOME/.local/share/cloudflare-ca/ca-bundle.pem"
+    export REQUESTS_CA_BUNDLE="$HOME/.local/share/cloudflare-ca/ca-bundle.pem"
+    export CURL_CA_BUNDLE="$HOME/.local/share/cloudflare-ca/ca-bundle.pem"
+    export AWS_CA_BUNDLE="$HOME/.local/share/cloudflare-ca/ca-bundle.pem"
+  fi
+fi
+
 # Vite+ bin (https://viteplus.dev)
 if [[ -f "$HOME/.vite-plus/env" ]]; then
   . "$HOME/.vite-plus/env"

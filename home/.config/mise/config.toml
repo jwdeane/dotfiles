@@ -60,8 +60,9 @@ exclude = [".DS_Store"]
 # only re-syncs the workspace config when a Console sign-in already exists; run
 # `mise run dot:opencode` for the interactive install and sign-in.
 [tasks.bootstrap]
-description = "Install self-updating standalone CLIs (OpenCode), Pi extensions, fonts, and bat cache"
+description = "Install self-updating standalone CLIs (OpenCode), Pi extensions, fonts, CA bundle, and bat cache"
 run = '''
+~/.dotfiles/scripts/cloudflare-ca.sh || echo "warning: cloudflare CA setup failed; run 'mise run dot:ca'"
 ~/.dotfiles/scripts/openmono-fonts.sh
 ~/.dotfiles/scripts/bat-rebuild.sh || echo "warning: bat cache rebuild failed; run 'mise run dot:bat'"
 
@@ -126,6 +127,10 @@ run = "~/.dotfiles/scripts/openmono-fonts.sh"
 [tasks."dot:bat"]
 description = "Rebuild bat's syntax/theme cache when bat was upgraded or custom syntaxes changed"
 run = "~/.dotfiles/scripts/bat-rebuild.sh"
+
+[tasks."dot:ca"]
+description = "Sync Cloudflare Zero Trust root CA, combined CA bundle, and Firefox enterprise roots"
+run = "~/.dotfiles/scripts/cloudflare-ca.sh"
 
 [tasks."dot:rex"]
 description = "Apply Rex app preferences (skip onboarding, Remote Control, theme, font, density)"

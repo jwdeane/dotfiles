@@ -35,6 +35,7 @@ mise run dot:skills    # restore public agent skills from ~/skills-lock.json
 mise run dot:opencode  # wire the OpenCode Console CLI (npx default) into Pi (interactive sign-in)
 mise run dot:rex       # apply Rex app prefs (skip onboarding, Remote Control, theme, font, density)
 mise run dot:bat       # rebuild bat's syntax/theme cache after a bat upgrade
+mise run dot:ca        # sync Cloudflare Zero Trust CA, combined CA bundle, and Firefox roots
 mise run dot:audit     # run gitleaks, shfmt, and shellcheck via hk
 mise run dot:hooks     # install hk pre-commit and pre-push hooks
 mise run dot:doctor    # check loaded mise configs and mise doctor
