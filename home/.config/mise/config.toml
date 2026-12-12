@@ -152,10 +152,12 @@ echo "Cloudflare WARP is not brew-managed on this Mac."
 if pkgutil --pkgs | grep -qx com.cloudflare.1dot1dot1dot1.macos; then
   echo "  installed outside Homebrew: pkg com.cloudflare.1dot1dot1dot1.macos, app $(defaults read "/Applications/Cloudflare WARP.app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null)"
 fi
-echo "The cask runs Cloudflare's pkg, which needs sudo; WARP drops for a moment while it is replaced."
+echo "The cask runs Cloudflare's pkg (root-owned app, warp.daemon/warp.updater), so it needs sudo; WARP drops for a moment while it is replaced."
 
-if ! sudo -n true 2>/dev/null && [ ! -t 0 ]; then
-  echo "warning: sudo needs a password and no terminal is attached; run 'mise run dot:warp' locally" >&2
+# Explicit opt-in: an unattended run (bootstrap, a Rex block) must never leave a
+# sudo prompt waiting on a terminal nobody is watching.
+if [ "${WARP_ADOPT:-}" != 1 ]; then
+  echo "Re-run locally with WARP_ADOPT=1 to adopt it: WARP_ADOPT=1 mise run dot:warp"
   exit 0
 fi
 
