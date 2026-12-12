@@ -5,6 +5,10 @@ bun = "latest"
 deno = "latest"
 fnox = "latest"
 "github:dmno-dev/varlock" = "latest"
+# git-twig: copy-on-write `git worktree` backend (`git twig new`).
+# The upstream Homebrew tap formula cannot be evaluated by `mise bootstrap packages`
+# (it uses `build.head?`), so install the release binary directly.
+"github:leostera/git-twig" = "latest"
 go = "latest"
 herdr = "latest"
 hk = "latest"

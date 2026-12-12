@@ -10,6 +10,15 @@
 - Close cheap, checkable open questions with read-only inspection rather than leaving them as "untested" or "unknown".
 - For checks that mutate live state (e.g. toggling a service flag on a host), ask before running unless explicitly authorized; when running a live probe, revert state cleanly afterward and report observed output.
 
+## Git Worktrees
+
+For an isolated checkout, use `git twig new` (installed as the `github:leostera/git-twig` mise tool) instead of `git worktree add`. It takes the same arguments as `git worktree add` and produces an ordinary linked worktree that shares unchanged files via copy-on-write, so extra checkouts cost megabytes, not gigabytes.
+
+- Run `git twig skill` for the full upstream instructions before creating or cleaning up worktrees.
+- `git twig list --porcelain -z` for machine-readable worktree discovery; never parse the human-readable output.
+- Inspect existing worktrees (`git twig list`) before pruning or removing anything, and ask before `git twig remove`/`prune`; a sibling directory name alone does not prove another agent's worktree is disposable.
+- Never reset, relocate, or `adopt` existing worktrees without explicit approval.
+
 ## Dotfiles Deployment
 
 When asked to land or commit a change in `~/.dotfiles`, validate it, commit and push to `origin/main`, then deploy — without waiting for a separate request, unless told not to push or deploy. Report the applied commit or failure for each machine.
