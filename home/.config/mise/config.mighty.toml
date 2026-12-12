@@ -10,57 +10,7 @@
 # copies the binary to /usr/local/bin, so a `brew:tailscale` upgrade leaves the
 # daemon execing the stale copy until this converges them.
 [tasks.bootstrap]
-depends_post = ["mighty:tailscaled", "dot:makemkv"]
-
-# MakeMKV has no managed install left: its Homebrew cask was disabled on 2026-09-01
-# (vendor builds fail the Gatekeeper check), and bootstrap cannot own a disabled
-# cask. Fetch the vendor DMG instead so the install is reproducible from here.
-[tasks."dot:makemkv"]
-description = "Install or update MakeMKV from the vendor DMG (its Homebrew cask is disabled upstream)"
-run = '''
-app=/Applications/MakeMKV.app
-have=""
-[ -d "$app" ] && have="$(defaults read "$app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null | tr -d v)"
-
-dmg_path=$(curl -fsSL -A "Mozilla/5.0" https://www.makemkv.com/download/ |
-	grep -oE '//download\.makemkv\.com/download/makemkv_v[0-9.]+_osx\.dmg' | head -1)
-if [ -z "$dmg_path" ]; then
-	echo "warning: no DMG link on makemkv.com/download (fetch it by hand from https://www.makemkv.com/download/)" >&2
-	exit 1
-fi
-latest=$(printf '%s' "$dmg_path" | grep -oE '[0-9]+(\.[0-9]+)+')
-
-if [ -n "$have" ] && [ "$have" = "$latest" ]; then
-	echo "MakeMKV $have is installed and current (vendor build; not brew-managed)"
-	exit 0
-fi
-
-echo "Installing MakeMKV $latest (installed: ${have:-none})"
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-curl -fL -A "Mozilla/5.0" -o "$tmp/makemkv.dmg" "https:$dmg_path"
-
-# Mount the volume device by hand: the image carries a licence agreement nothing
-# can display without a Finder session, and both `hdiutil attach` and
-# `diskutil image attach` refuse rather than let it be accepted blind.
-devs=$(hdiutil attach -nomount -readonly -nobrowse "$tmp/makemkv.dmg" | awk '/^\/dev\//{print $1}')
-vol=$(printf '%s\n' "$devs" | grep -E 's[0-9]+$' | head -1)
-whole=$(printf '%s\n' "$devs" | grep -E 'disk[0-9]+$' | head -1)
-if [ -z "$vol" ] || [ -z "$whole" ]; then
-	echo "warning: could not attach $tmp/makemkv.dmg" >&2
-	exit 1
-fi
-mkdir -p "$tmp/mnt"
-diskutil mount -mountPoint "$tmp/mnt" "$vol" >/dev/null
-
-# Stage beside the old app first, so a failed copy never leaves no app at all.
-ditto "$tmp/mnt/MakeMKV.app" /Applications/.MakeMKV.app.new
-diskutil unmount "$tmp/mnt" >/dev/null
-hdiutil detach "$whole" >/dev/null
-rm -rf "$app"
-mv /Applications/.MakeMKV.app.new "$app"
-defaults read "$app/Contents/Info.plist" CFBundleShortVersionString
-'''
+depends_post = ["mighty:tailscaled"]
 
 [tasks."mighty:tailscaled"]
 description = "Converge the tailscaled system daemon to the installed Tailscale formula (idempotent)"
