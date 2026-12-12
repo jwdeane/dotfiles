@@ -136,6 +136,34 @@ run = "~/.dotfiles/scripts/cloudflare-ca.sh"
 description = "Apply Rex app preferences (skip onboarding, Remote Control, theme, font, density)"
 run = "~/.dotfiles/scripts/rex-defaults.sh"
 
+# Cloudflare WARP ships as a pkg cask: root-owned app plus warp.daemon and
+# warp.updater LaunchDaemons, so `mise bootstrap packages apply` cannot install it
+# unattended. This converges (or adopts) it through the cask, which is the only
+# path that lets later `brew upgrade` track it.
+[tasks."dot:warp"]
+description = "Install or adopt Cloudflare WARP through its Homebrew cask (pkg, needs sudo)"
+run = '''
+if brew list --cask cloudflare-warp >/dev/null 2>&1; then
+  echo "cloudflare-warp is brew-managed: $(brew list --cask --versions cloudflare-warp | awk '{print $2}')"
+  exit 0
+fi
+
+echo "Cloudflare WARP is not brew-managed on this Mac."
+if pkgutil --pkgs | grep -qx com.cloudflare.1dot1dot1dot1.macos; then
+  echo "  installed outside Homebrew: pkg com.cloudflare.1dot1dot1dot1.macos, app $(defaults read "/Applications/Cloudflare WARP.app/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null)"
+fi
+echo "The cask runs Cloudflare's pkg, which needs sudo; WARP drops for a moment while it is replaced."
+
+if ! sudo -n true 2>/dev/null && [ ! -t 0 ]; then
+  echo "warning: sudo needs a password and no terminal is attached; run 'mise run dot:warp' locally" >&2
+  exit 0
+fi
+
+osascript -e 'quit app "Cloudflare WARP"' 2>/dev/null || true
+brew install --cask cloudflare-warp
+brew list --cask --versions cloudflare-warp
+'''
+
 [tasks."dot:opencode"]
 description = "Install the OpenCode Console CLI and wire it into Pi (interactive sign-in)"
 run = '''
