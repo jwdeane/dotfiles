@@ -8,6 +8,7 @@
 "brew-cask:brave-browser" = "latest"
 "brew-cask:chatgpt" = "latest"
 "brew-cask:claude" = "latest"
+"brew-cask:cloudflare-warp" = "latest"
 "brew-cask:codexbar" = "latest"
 "brew-cask:daisydisk" = "latest"
 "brew-cask:discord" = "latest"
