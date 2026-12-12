@@ -12,12 +12,10 @@
 
 ## Git Worktrees
 
-For an isolated checkout, use `git twig new` (installed as the `github:leostera/git-twig` mise tool) instead of `git worktree add`. It takes the same arguments as `git worktree add` and produces an ordinary linked worktree that shares unchanged files via copy-on-write, so extra checkouts cost megabytes, not gigabytes.
+Prefer `git twig new` over `git worktree add` for isolated checkouts. Twig creates ordinary linked worktrees using copy-on-write where supported and falls back to Git otherwise. If mise isn't active, use `mise x -- git twig …`.
 
-- Run `git twig skill` for the full upstream instructions before creating or cleaning up worktrees.
-- `git twig list --porcelain -z` for machine-readable worktree discovery; never parse the human-readable output.
-- Inspect existing worktrees (`git twig list`) before pruning or removing anything, and ask before `git twig remove`/`prune`; a sibling directory name alone does not prove another agent's worktree is disposable.
-- Never reset, relocate, or `adopt` existing worktrees without explicit approval.
+- Read `git twig skill` and inspect `git twig list` before creation or cleanup. In scripts, parse `git twig list --porcelain -z` as NUL-delimited records.
+- Confirm the base revision and choose an unused destination. Check ownership and local changes before cleanup. Ask before removing, pruning, resetting, moving, or adopting existing worktrees.
 
 ## Dotfiles Deployment
 

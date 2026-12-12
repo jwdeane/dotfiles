@@ -33,6 +33,7 @@ exclude = [".DS_Store"]
 "~/.commandcode/skills" = { source = "~/.agents/skills", mode = "symlink" }
 
 # Global agent instructions: single source of truth at home/.agents/AGENTS.md
+"~/AGENTS.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
 "~/.claude/CLAUDE.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
 "~/.codex/AGENTS.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
 "~/.gemini/GEMINI.md" = { source = "~/.dotfiles/home/.agents/AGENTS.md", mode = "symlink" }
