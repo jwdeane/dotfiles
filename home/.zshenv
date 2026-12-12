@@ -14,7 +14,7 @@ export ZDR_CMD=1
 # macOS native TLS + Cloudflare Zero Trust root CA for runtimes/CLIs that bypass
 # the macOS System Keychain. Built by `mise run dot:ca` (scripts/cloudflare-ca.sh).
 if [[ "$OSTYPE" == darwin* ]]; then
-  export UV_NATIVE_TLS=true
+  export UV_SYSTEM_CERTS=true
   export DENO_TLS_CA_STORE=system
 
   _cf_ca_cert=""
