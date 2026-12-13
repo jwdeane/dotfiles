@@ -62,3 +62,15 @@ For SDKs and automated clients making requests to Access-protected applications,
 This makes expired Access sessions return `401 Unauthorized` instead of a browser login `302` redirect. Handle `401` as an authentication signal; do not infer expiry from redirects, HTML responses, or content type.
 
 Omit this header from manual curl examples that supply `CF-Access-Client-Id` and `CF-Access-Client-Secret`, and from `cloudflared access curl` commands. Local requests with mocked Access do not need it either.
+
+## Rich Structured Query Search (`<rich-input>`)
+
+For client-side filterable lists, catalogs, or tables where users slice by structured attributes (tags, status, network, year, format, quality, etc.), prefer upgrading search fields with [`rich-input`](https://github.com/bramus/rich-input) (`<rich-input>`, MIT) rather than plain substring-only `<input>`s or sprawling filter dropdown bars:
+
+- **Scope discipline**: Apply only to surfaces backed by real local/client-side fields (or an API that actually honours every advertised keyword). Never expose structured syntax on free-text external discovery endpoints where keywords silently fail.
+- **Single parser, pure evaluator**: Consume `input.getParsedQuery()` directly rather than writing a second tokenizer. Evaluate tokens in a pure, DOM-free unit-tested module; keep a parser-token fixture test if `rich-input` is browser-only (`document.createElement` at module scope).
+- **Bundle budget**: Load `<rich-input>` in its own lazy chunk and upgrade a plain `<input type="search">` in place (preserving value and caret) so initial paint stays light and fallback works if loading fails.
+- **Data-derived `<datalist>`s with rich cues**: Populate `<datalist>` options dynamically from loaded data, using `<option label="…">` for live scoped facet counts and inline SVG `<img>` badges where helpful. Keep the evaluator's allowed keyword set and datalists in sync.
+- **Trust & explainability**: Treat unknown keywords and out-of-vocabulary values as loud no-matches with accessible inline text diagnostics (not just wavy underlines) and one-click "Did you mean?" fixups. Sync query state to URL `?q=` (debounced `replaceState`) and preserve focus/caret across live/SSE re-renders.
+- **High-leverage UX patterns**: Unify quick-filter tabs with query syntax (single source of truth), offer clickable clause pills to flip negation (`+`/`−`) or remove terms without caret editing (especially helpful on mobile), support click-to-filter (`Shift+Click` to exclude) on row metadata, and bind `/` to focus and `Esc` to clear.
+- **Cross-browser verification**: `OpaqueRange` gives native `<input>` highlighting on Chromium 152+, while Safari/Firefox use `<rich-input>`'s `[contenteditable]` fallback; style shadow parts (`::part(input)`, `::part(control)`, `::part(popover)`) and `::highlight(...)` explicitly for the app theme and test both paths.
