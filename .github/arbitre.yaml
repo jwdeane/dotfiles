@@ -1,0 +1,6 @@
+profile: correctness
+rules:
+  pipeline-without-pipefail: warn
+  unverified-download: warn
+  github-app: warn
+  concurrency-cancels-release: warn

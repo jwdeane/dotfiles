@@ -1,0 +1,31 @@
+name: Arbitre
+
+on:
+  pull_request:
+    paths: &actions
+      - ".github/workflows/**"
+      - ".github/arbitre.yaml"
+      - ".github/dependabot.y*ml"
+      - "**/action.y*ml"
+  push:
+    branches: [main]
+    paths: *actions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arbitre-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/arbitre@e96132ce6c8d7f0053b56b652f86d8b5ae3e8ef5 # v3.1.0
+        with:
+          online: "false"
