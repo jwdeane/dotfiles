@@ -95,8 +95,9 @@ fi
 
 #--uv
 if command -v uv >/dev/null 2>&1; then
-  eval "$(uv generate-shell-completion zsh)"
-  eval "$(uvx --generate-shell-completion zsh)"
+  # Bypass the sfw alias while generating completions.
+  eval "$(command uv generate-shell-completion zsh)"
+  eval "$(command uvx --generate-shell-completion zsh)"
 fi
 
 #--zoxide
