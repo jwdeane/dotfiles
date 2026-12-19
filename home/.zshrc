@@ -94,7 +94,7 @@ if try_bin="$(whence -p try 2>/dev/null)" && [[ -n "$try_bin" ]]; then
 fi
 
 #--uv
-if command -v uv >/dev/null 2>&1; then
+if whence -p uv >/dev/null 2>&1; then
   # Bypass the sfw alias while generating completions.
   eval "$(command uv generate-shell-completion zsh)"
   eval "$(command uvx --generate-shell-completion zsh)"
