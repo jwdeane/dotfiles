@@ -65,9 +65,9 @@ Omit this header from manual curl examples that supply `CF-Access-Client-Id` and
 
 ## Rich Structured Query Search (`<rich-input>`)
 
-For client-side filterable lists, catalogs, or tables where users slice by structured attributes (tags, status, network, year, format, quality, etc.), prefer upgrading search fields with [`rich-input`](https://github.com/bramus/rich-input) (`<rich-input>`, MIT) rather than plain substring-only `<input>`s or sprawling filter dropdown bars:
+Always use [`rich-input`](https://github.com/bramus/rich-input) (`<rich-input>`, MIT) when building or updating web search or filtering interfaces across all projects. Use it for free-text search too. Keep any quick filters in sync with the query.
 
-- **Scope discipline**: Apply only to surfaces backed by real local/client-side fields (or an API that actually honours every advertised keyword). Never expose structured syntax on free-text external discovery endpoints where keywords silently fail.
+- **Scope discipline**: Enable structured keywords only for real local/client-side fields (or an API that actually honours every advertised keyword). Never expose structured syntax on free-text external discovery endpoints where keywords silently fail.
 - **Single parser, pure evaluator**: Consume `input.getParsedQuery()` directly rather than writing a second tokenizer. Evaluate tokens in a pure, DOM-free unit-tested module; keep a parser-token fixture test if `rich-input` is browser-only (`document.createElement` at module scope).
 - **Bundle budget**: Load `<rich-input>` in its own lazy chunk and upgrade a plain `<input type="search">` in place (preserving value and caret) so initial paint stays light and fallback works if loading fails.
 - **Data-derived `<datalist>`s with rich cues**: Populate `<datalist>` options dynamically from loaded data, using `<option label="…">` for live scoped facet counts and inline SVG `<img>` badges where helpful. Keep the evaluator's allowed keyword set and datalists in sync.
