@@ -66,6 +66,13 @@ alias r2="rclone"
 alias r2l="rclone ls"
 alias r2t="rclone tree"
 alias r2up="rclone copyto"
+# socket firewall (sfw)
+alias npm="sfw npm"
+alias pnpm="sfw pnpm"
+alias yarn="sfw yarn"
+alias pip="sfw pip"
+alias uv="sfw uv"
+alias cargo="sfw cargo"
 # terraform
 alias tf='terraform'
 alias tfa='terraform apply'
