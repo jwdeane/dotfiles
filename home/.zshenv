@@ -40,8 +40,24 @@ if [[ "$OSTYPE" == darwin* ]]; then
 fi
 
 # Vite+ bin (https://viteplus.dev)
+# The generated env prepends $VP_HOME/bin and appends $VP_HOME/fallback-bin.
+# .zshenv runs for every zsh (including non-interactive children), while mise
+# activate only runs from .zshrc; re-prepending Vite+'s bin here puts its shims
+# and stale bins ahead of mise's tool paths and shims, so a repo's pinned tools
+# lose (mise keeps entries in their inherited order). Keep the incoming order
+# and only add Vite+'s dirs when they are missing.
 if [[ -f "$HOME/.vite-plus/env" ]]; then
+  _vp_path="$PATH"
   . "$HOME/.vite-plus/env"
+  PATH="$_vp_path"
+  if [[ ":$PATH:" != *":$VP_HOME/bin:"* ]]; then
+    PATH="${PATH:+$PATH:}$VP_HOME/bin"
+  fi
+  if [[ ":$PATH:" != *":$VP_HOME/fallback-bin:"* ]]; then
+    PATH="${PATH:+$PATH:}$VP_HOME/fallback-bin"
+  fi
+  export PATH
+  unset _vp_path
 fi
 
 # Load shell aliases in non-interactive Antigravity sessions (e.g. ! commands and unsandboxed runs)
