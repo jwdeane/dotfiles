@@ -11,6 +11,9 @@ fi
 
 export ZDR_CMD=1
 
+# Delta pager styling for git diffs.
+export DELTA_FEATURES="diff-so-fancy diff-so-fancy-syntax"
+
 # macOS native TLS + Cloudflare Zero Trust root CA for runtimes/CLIs that bypass
 # the macOS System Keychain. Built by `mise run dot:ca` (scripts/cloudflare-ca.sh).
 if [[ "$OSTYPE" == darwin* ]]; then

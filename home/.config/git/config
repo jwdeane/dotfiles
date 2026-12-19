@@ -16,6 +16,16 @@
 	oldHighlight = red bold 52
 	newNormal = green bold
 	newHighlight = green bold 22
+[delta]
+	syntax-theme = Catppuccin Mocha
+[delta "diff-so-fancy-syntax"]
+	# diff-so-fancy chrome, but syntax-highlighted diff lines so themes are visible
+	minus-style = syntax "#3f0001"
+	minus-non-emph-style = syntax "#3f0001"
+	minus-emph-style = bold syntax "#901011"
+	plus-style = syntax "#002800"
+	plus-non-emph-style = syntax "#002800"
+	plus-emph-style = bold syntax "#006000"
 [color "diff"]
 	meta = 11
 	frag = magenta bold
