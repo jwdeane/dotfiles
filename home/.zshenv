@@ -88,3 +88,10 @@ if [[ ! -o interactive ]] && { [[ -n "${ANTIGRAVITY_AGENT:-}${ANTIGRAVITY_APP_DA
     command eza "$@"
   }
 fi
+
+# Route package-manager calls through Socket Firewall from non-interactive zsh
+# shells and child processes. .zshrc re-prepends this after mise activation.
+if [[ -d "$HOME/.config/sfw/bin" ]]; then
+  path=("$HOME/.config/sfw/bin" ${path:#"$HOME/.config/sfw/bin"})
+  export PATH
+fi

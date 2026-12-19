@@ -93,13 +93,6 @@ if try_bin="$(whence -p try 2>/dev/null)" && [[ -n "$try_bin" ]]; then
   eval "$("$try_bin" init "$HOME/dev/tries")"
 fi
 
-#--uv
-if whence -p uv >/dev/null 2>&1; then
-  # Bypass the sfw alias while generating completions.
-  eval "$(command uv generate-shell-completion zsh)"
-  eval "$(command uvx --generate-shell-completion zsh)"
-fi
-
 #--zoxide
 if command -v zoxide >/dev/null 2>&1; then
   eval "$(zoxide init zsh)"
@@ -127,6 +120,13 @@ if command -v mise >/dev/null 2>&1; then
   export MISE_ENV_FILE=.env
 fi
 
+#--uv
+if command -v uv >/dev/null 2>&1; then
+  # Bypass the sfw PATH wrapper while generating completions.
+  eval "$(SFW_BYPASS=1 command uv generate-shell-completion zsh)"
+  eval "$(SFW_BYPASS=1 command uvx --generate-shell-completion zsh)"
+fi
+
 # Reset leaked terminal input modes at every prompt.
 # A TUI killed abruptly (dropped ssh, kill -9, tmux crash) never sends its
 # disable sequences, leaving mouse/focus reporting on. The terminal then feeds
@@ -139,3 +139,10 @@ _reset_input_modes() {
   printf '\033[?1000l\033[?1002l\033[?1003l\033[?1004l\033[?1005l\033[?1006l\033[?1015l'
 }
 add-zsh-hook precmd _reset_input_modes
+
+# Route package-manager calls through Socket Firewall for this shell and every
+# child process. Must follow mise activation, which prepends tool paths.
+if [[ -d "$HOME/.config/sfw/bin" ]]; then
+  path=("$HOME/.config/sfw/bin" ${path:#"$HOME/.config/sfw/bin"})
+  export PATH
+fi

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "$HOME/.config/sfw/bin/sfw-wrap" uv "$@"

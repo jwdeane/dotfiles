@@ -1,0 +1,47 @@
+#!/bin/sh
+# Run a package manager through Socket Firewall from any shell or script.
+set -eu
+
+manager="$1"
+shift
+
+wrapper_dir=$(dirname -- "$0")
+
+sfw_bin=$(command -v sfw) || {
+	echo "sfw: Socket Firewall not found in PATH" >&2
+	exit 127
+}
+
+old_path=$PATH
+new_path=
+while [ -n "$old_path" ]; do
+	case "$old_path" in
+	*:*)
+		dir=${old_path%%:*}
+		old_path=${old_path#*:}
+		;;
+	*)
+		dir=$old_path
+		old_path=
+		;;
+	esac
+	[ "$dir" = "$wrapper_dir" ] && continue
+	new_path=${new_path:+$new_path:}$dir
+done
+
+PATH=$new_path
+export PATH
+
+if ! command -v "$manager" >/dev/null 2>&1; then
+	echo "$manager: command not found" >&2
+	exit 127
+fi
+
+# Already under sfw, or explicitly bypassing the wrapper: run the real binary.
+if [ "${SFW_WRAPPED:-}" = 1 ] || [ "${SFW_BYPASS:-}" = 1 ]; then
+	exec "$manager" "$@"
+fi
+
+SFW_WRAPPED=1
+export SFW_WRAPPED
+exec "$sfw_bin" "$manager" "$@"
