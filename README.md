@@ -29,7 +29,7 @@ Installs Homebrew and `mise`, clones this repo to `~/.dotfiles`, and runs `mise 
 ```bash
 mise run dot:status    # git status + mise dot status
 mise run dot:diff      # preview pending dotfile changes
-mise run dot:apply     # deploy symlinks, templates, merges, and prune stale entries
+mise run dot:apply     # pull, deploy symlinks, templates, merges, and prune stale entries
 mise run dot:packages  # install Homebrew formulae, casks, tap casks, and mise tools
 mise run dot:skills    # restore public agent skills from ~/skills-lock.json
 mise run dot:opencode  # wire the OpenCode Console CLI (npx default) into Pi (interactive sign-in)

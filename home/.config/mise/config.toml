@@ -106,8 +106,8 @@ description = "Preview pending dotfile changes"
 run = "mise dot diff"
 
 [tasks."dot:apply"]
-description = "Deploy dotfiles and prune stale group symlinks"
-run = "mise dot apply --prune"
+description = "Pull dotfiles, deploy, and prune stale group symlinks"
+run = "git -C ~/.dotfiles pull --ff-only && mise dot apply --prune"
 
 [tasks."dot:packages"]
 description = "Apply declared Homebrew packages, casks, tap casks, and mise tools; prune unused tool versions and their shims"
