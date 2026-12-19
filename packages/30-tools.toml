@@ -1,6 +1,7 @@
 # Language runtimes and developer CLIs managed by mise.
 
 [tools]
+age = "latest"
 bun = "latest"
 deno = "latest"
 fnox = "latest"
