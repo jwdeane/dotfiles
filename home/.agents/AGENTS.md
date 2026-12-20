@@ -63,6 +63,8 @@ This makes expired Access sessions return `401 Unauthorized` instead of a browse
 
 Omit this header from manual curl examples that supply `CF-Access-Client-Id` and `CF-Access-Client-Secret`, and from `cloudflared access curl` commands. Local requests with mocked Access do not need it either.
 
+Never test whether an Access app is exposed from a machine running Cloudflare WARP: WARP identity can act as an Access identity source (enabled per app / in device enrollment permissions), so unsigned requests from that Mac get signed in as the owner and return data. A 200 there proves nothing. Probe from a machine with WARP off and no Access session (or check the Access policy/audit logs); signed-out probes should return 401, not data.
+
 ## MCP Events
 
 When agents wait for approvals, CI results, or other external changes, consider [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension). Verify the target client and server support a common delivery mode (poll, push, or webhook). Keep a fallback for unsupported clients.
