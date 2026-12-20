@@ -10,7 +10,6 @@ fnox = "latest"
 # (it uses `build.head?`), so install the release binary directly.
 "github:leostera/git-twig" = "latest"
 go = "latest"
-herdr = "latest"
 hk = "latest"
 kingfisher = "latest"
 node = "lts"
