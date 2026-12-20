@@ -63,6 +63,12 @@ This makes expired Access sessions return `401 Unauthorized` instead of a browse
 
 Omit this header from manual curl examples that supply `CF-Access-Client-Id` and `CF-Access-Client-Secret`, and from `cloudflared access curl` commands. Local requests with mocked Access do not need it either.
 
+## MCP Events
+
+When agents wait for approvals, CI results, or other external changes, consider [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension). Verify the target client and server support a common delivery mode (poll, push, or webhook). Keep a fallback for unsupported clients.
+
+Scope subscriptions to authorized resources. Handle duplicate and missed events. Treat payloads as untrusted hints and recheck authoritative state and permissions before acting.
+
 ## Rich Structured Query Search (`<rich-input>`)
 
 Always use [`rich-input`](https://github.com/bramus/rich-input) (`<rich-input>`, MIT) when building or updating web search or filtering interfaces across all projects. Use it for free-text search too. Keep any quick filters in sync with the query.
