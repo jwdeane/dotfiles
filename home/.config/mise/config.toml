@@ -45,6 +45,12 @@ exclude = [".DS_Store"]
 # OpenCode Console provider extension for Pi (enforces the extension path only);
 # sign-in credentials and model prefs stay local and unmanaged.
 "~/.pi/agent/settings.json/dotfiles" = { source = "~/.dotfiles/merge/pi-settings.json", merge = true }
+# Plannotator Codex hook/config, Inbox MCP servers, and Amp/Antigravity merges;
+# runtime state and an app's other settings stay local.
+"~/.codex/config.toml/plannotator" = { source = "~/.dotfiles/merge/codex-plannotator.toml", merge = true, template = "tera" }
+"~/.codex/hooks.json/plannotator" = { source = "~/.dotfiles/merge/codex-plannotator-hooks.json", merge = true, template = "tera" }
+"~/.config/amp/settings.json/plannotator" = { source = "~/.dotfiles/merge/amp-plannotator.json", merge = true, template = "tera" }
+"~/.gemini/config/mcp_config.json/plannotator" = { source = "~/.dotfiles/merge/antigravity-plannotator.json", merge = true, template = "tera" }
 
 [bootstrap.repos]
 "~/.config/bat/syntaxes/just_sublime" = { url = "https://github.com/nk9/just_sublime.git" }
@@ -61,7 +67,7 @@ exclude = [".DS_Store"]
 # only re-syncs the workspace config when a Console sign-in already exists; run
 # `mise run dot:opencode` for the interactive install and sign-in.
 [tasks.bootstrap]
-description = "Install self-updating standalone CLIs (OpenCode), Pi extensions, fonts, CA bundle, and bat cache"
+description = "Install self-updating standalone CLIs (OpenCode, Plannotator), Pi extensions, fonts, CA bundle, and bat cache"
 run = '''
 ~/.dotfiles/scripts/cloudflare-ca.sh || echo "warning: cloudflare CA setup failed; run 'mise run dot:ca'"
 ~/.dotfiles/scripts/openmono-fonts.sh
@@ -70,6 +76,8 @@ run = '''
 if [ ! -x "$HOME/.opencode/bin/opencode" ]; then
   curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
 fi
+
+~/.dotfiles/scripts/plannotator.sh
 
 pi_bin="$(command -v pi || true)"
 if [ -z "$pi_bin" ] && [ -x "$HOME/.pi/agent/bin/pi" ]; then

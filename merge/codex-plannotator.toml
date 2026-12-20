@@ -1,0 +1,7 @@
+# Plannotator plan review and Inbox MCP server for Codex.
+[features]
+hooks = true
+
+[mcp_servers.plannotator-inbox]
+command = "{{ env.HOME }}/.local/bin/plannotator"
+args = ["inbox", "mcp"]

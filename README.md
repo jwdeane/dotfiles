@@ -18,7 +18,7 @@ Installs Homebrew and `mise`, clones this repo to `~/.dotfiles`, and runs `mise 
 ~/.dotfiles/
 ├── home/        # Symlinked into ~
 ├── packages/    # Symlinked into ~/.config/mise/conf.d/ (brew, casks, mise tools)
-├── merge/       # Partial JSON/JSONC merges (~/.claude/settings.json, ~/.config/zed/settings.json, ~/.pi/agent/settings.json)
+├── merge/       # Partial JSON/JSONC/TOML merges (~/.claude/settings.json, ~/.codex/config.toml, ~/.config/amp/settings.json, ~/.gemini/config/mcp_config.json)
 ├── scripts/     # Setup and automation helpers
 ├── hk.pkl       # Local git hooks (shfmt, shellcheck, gitleaks)
 └── install.sh   # Fresh Mac bootstrap
@@ -45,8 +45,9 @@ Shell aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 
 ## How It Works
 
-- **Live symlinks & merges:** Files under `home/` and `packages/` are symlinked directly, so edits on either side update the repo. Runtime-mutated configs (`~/.claude/settings.json`, `~/.config/zed/settings.json`) use `merge = true` from `merge/` so local app state stays out of git.
-- **Shared packages:** One shared package list in `packages/` applies identically across Macs. Self-updating CLIs (`claude`, `codex`, `agy`, `amp`, `opencode`, `mise`) use their native installers.
+- **Live symlinks & merges:** Files under `home/` and `packages/` are symlinked directly, so edits on either side update the repo. Runtime-mutated configs (`~/.claude/settings.json`, `~/.codex/config.toml`, `~/.config/amp/settings.json`, `~/.gemini/config/mcp_config.json`) use `merge = true` from `merge/` so local app state stays out of git.
+- **Shared packages:** One shared package list in `packages/` applies identically across Macs. Self-updating CLIs (`claude`, `codex`, `agy`, `amp`, `opencode`, `plannotator`, `mise`) use their native installers.
+- **Plannotator:** Bootstrap installs the CLI and shared skills; Pi/OpenCode use their extensions/plugins, Codex/Amp/Antigravity use merged hooks/MCP config, and `scripts/plannotator.sh` installs Amp's plugin.
 - **Supply-chain firewall:** [Socket Firewall Free](https://socket.dev/features/firewall) (`npm:sfw`) wraps `npm`, `pnpm`, `yarn`, `pip`, `uv`, and `cargo` via PATH wrappers in `~/.config/sfw/bin`.
 - **Private overlay:** `~/.dotfiles-private` (private skills, private `[user]` git config at `~/.config/git/local`, homelab SSH hosts, private tasks) is loaded via `~/.config/mise/conf.d/90-private*.toml` so `mise dot apply` deploys both repos together.
 - **Agent skills:** Custom skills live in `home/.agents/skills/` and are symlinked into `~/.agents/skills/` and `~/.claude/skills/`; public skills are tracked in [skills-lock.json](home/skills-lock.json) (`mise run dot:skills`).
