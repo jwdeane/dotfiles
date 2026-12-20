@@ -6,6 +6,8 @@ alias da="mise run dot:apply"
 alias dd="mise run dot:diff"
 alias ealias="$EDITOR $HOME/.dotfiles/home/.config/zsh/aliases"
 alias salias="source $HOME/.config/zsh/aliases && echo 'aliases reloaded'"
+# agy
+alias agyy="agy --dangerously-skip-permissions"
 # bat/cat
 alias cat="bat"
 alias ccat="/bin/cat"
