@@ -1,0 +1,540 @@
+#!/usr/bin/env bash
+# nudge - schedule a message into a coding-agent session at a chosen time.
+#
+# Jobs are one-shot macOS launchd agents stored under
+# ~/.local/state/nudge/jobs, so they fire even when no agent or shell is running.
+set -euo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/nudge"
+JOBS_DIR="$STATE_DIR/jobs"
+LOGS_DIR="$STATE_DIR/logs"
+HISTORY_FILE="$STATE_DIR/history.log"
+ADAPTERS_DIR="${NUDGE_ADAPTERS_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/nudge/adapters}"
+
+BUILTIN_HARNESSES="codex claude pi opencode agy amp"
+
+self_path() {
+	local p="$1"
+	if [[ "$p" != */* ]]; then
+		p="$(command -v -- "$p")"
+	fi
+	printf '%s/%s\n' "$(cd "$(dirname -- "$p")" && pwd -P)" "$(basename -- "$p")"
+}
+
+SELF="$(self_path "$0")"
+
+usage() {
+	cat <<'EOF'
+Usage:
+  nudge [OPTIONS] <when> <harness> <session> <message...>
+  nudge [OPTIONS] at <HH:MM> <harness> <session> <message...>
+  nudge [OPTIONS] in <duration> <harness> <session> <message...>
+  nudge [OPTIONS] now <harness> <session> <message...>
+  nudge list
+  nudge cancel <job-id|prefix|all>
+  nudge harnesses
+
+<when>:
+  HH:MM       Next occurrence of that local time (today if still ahead, else tomorrow)
+  30s, 10m, 2h, 1d
+              Relative delay, rounded up to the next whole minute
+  now         Run the nudge immediately (no scheduler)
+
+Options (before positional arguments):
+  -C, --cwd DIR   Working directory for the resumed session (default: $PWD)
+  --arg VALUE     Extra argument appended to the harness command (repeatable)
+  -h, --help      Show this help
+
+Built-in harnesses:
+  codex     codex queue --thread <session> --message <message> --resume
+  claude    claude --resume <session> -p -- <message>
+  pi        pi --session <session> -p -- <message>
+  opencode  opencode run -s <session> <message>
+  agy       agy --conversation <session> -p <message>
+  amp       amp threads continue <session> -x <message>
+
+Custom harnesses:
+  Any executable at ~/.config/nudge/adapters/<harness> (or under
+  $NUDGE_ADAPTERS_DIR) overrides/adds a harness. It runs in the session's
+  working directory as:
+    <adapter> <session> <message> [extra args...]
+
+Examples:
+  nudge 01:36 codex 01a2934c-4f1d-7da1-a0cc-bba8b78a1867 "Usage limit reset - continue."
+  nudge --cwd ~/dev/app in 2h claude 6f3c9b1e-... "Check the deploy"
+  nudge list
+  nudge cancel 20261221
+EOF
+}
+
+die() {
+	printf 'nudge: %s\n' "$*" >&2
+	exit 1
+}
+
+xml_escape() {
+	printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+}
+
+require_macos() {
+	if [[ "$(uname -s)" != "Darwin" ]]; then
+		die "scheduling currently requires macOS launchd"
+	fi
+}
+
+harness_command() {
+	case "$1" in
+	codex) printf 'codex\n' ;;
+	claude) printf 'claude\n' ;;
+	pi) printf 'pi\n' ;;
+	opencode) printf 'opencode\n' ;;
+	agy) printf 'agy\n' ;;
+	amp) printf 'amp\n' ;;
+	*) return 1 ;;
+	esac
+}
+
+run_adapter() {
+	local harness="$1" session="$2" message="$3" cwd="$4"
+	shift 4
+	local extra=("$@")
+
+	if [[ -x "$ADAPTERS_DIR/$harness" ]]; then
+		(
+			cd "$cwd"
+			if ((${#extra[@]} > 0)); then
+				exec "$ADAPTERS_DIR/$harness" "$session" "$message" "${extra[@]}"
+			else
+				exec "$ADAPTERS_DIR/$harness" "$session" "$message"
+			fi
+		)
+		return
+	fi
+
+	local cmd
+	case "$harness" in
+	codex)
+		cmd=(codex queue --thread "$session" --message "$message" --resume)
+		;;
+	claude)
+		cmd=(claude --resume "$session" -p -- "$message")
+		;;
+	pi)
+		cmd=(pi --session "$session" -p -- "$message")
+		;;
+	opencode)
+		cmd=(opencode run -s "$session" "$message")
+		;;
+	agy)
+		cmd=(agy --conversation "$session" -p "$message")
+		;;
+	amp)
+		cmd=(amp threads continue "$session" -x "$message")
+		;;
+	*)
+		printf 'nudge: unknown harness %q (see nudge harnesses)\n' "$harness" >&2
+		return 127
+		;;
+	esac
+
+	(
+		cd "$cwd"
+		if ((${#extra[@]} > 0)); then
+			exec "${cmd[@]}" "${extra[@]}"
+		else
+			exec "${cmd[@]}"
+		fi
+	)
+}
+
+# Sets EPOCH to the target Unix timestamp.
+parse_when() {
+	local w="$1" now hh mm secs n unit
+	now="$(date +%s)"
+
+	if [[ "$w" =~ ^([0-9]{1,2}):([0-9]{2})$ ]]; then
+		hh=$((10#${BASH_REMATCH[1]}))
+		mm=$((10#${BASH_REMATCH[2]}))
+		((hh <= 23 && mm <= 59)) || die "invalid time: $w"
+		local hhmm
+		hhmm="$(printf '%02d:%02d' "$hh" "$mm")"
+		EPOCH="$(date -j -f '%Y-%m-%d %H:%M:%S' "$(date +%Y-%m-%d) $hhmm:00" +%s 2>/dev/null)" || die "cannot parse time: $w"
+		if ((EPOCH <= now)); then
+			EPOCH="$(date -v+1d -j -f '%Y-%m-%d %H:%M:%S' "$(date -v+1d +%Y-%m-%d) $hhmm:00" +%s)"
+		fi
+		return
+	fi
+
+	if [[ "$w" =~ ^([0-9]+)([smhd])$ ]]; then
+		n=$((10#${BASH_REMATCH[1]}))
+		unit="${BASH_REMATCH[2]}"
+		case "$unit" in
+		s) secs=$n ;;
+		m) secs=$((n * 60)) ;;
+		h) secs=$((n * 3600)) ;;
+		d) secs=$((n * 86400)) ;;
+		*) die "invalid duration: $w" ;;
+		esac
+		((n > 0)) || die "duration must be positive: $w"
+		EPOCH=$((now + secs))
+		# launchd calendar triggers have minute precision: round up.
+		if ((EPOCH % 60 != 0)); then
+			EPOCH=$(((EPOCH / 60 + 1) * 60))
+		fi
+		if ((EPOCH <= now + 5)); then
+			EPOCH=$(((now / 60 + 1) * 60))
+		fi
+		return
+	fi
+
+	die "invalid time or duration: $w (use HH:MM, 30s/10m/2h/1d, or now)"
+}
+
+cmd_add() {
+	local harness="$1" session="$2" when="$3" message="$4" cwd="$5"
+	shift 5
+	local extra=("$@")
+
+	require_macos
+	[[ -n "$harness" ]] || die "missing harness"
+	[[ -n "$session" ]] || die "missing session/thread id"
+	[[ -n "$message" ]] || die "missing message"
+	[[ -d "$cwd" ]] || die "working directory does not exist: $cwd"
+
+	if [[ ! -x "$ADAPTERS_DIR/$harness" ]]; then
+		local bin
+		bin="$(harness_command "$harness")" || die "unknown harness: $harness (see \`nudge harnesses\`)"
+		command -v "$bin" >/dev/null 2>&1 || die "harness command not found in PATH: $bin"
+	fi
+
+	parse_when "$when"
+
+	local year month day hour minute id label fire_at created meta env_file plist
+	year=$((10#$(date -r "$EPOCH" +%Y)))
+	month=$((10#$(date -r "$EPOCH" +%m)))
+	day=$((10#$(date -r "$EPOCH" +%d)))
+	hour=$((10#$(date -r "$EPOCH" +%H)))
+	minute=$((10#$(date -r "$EPOCH" +%M)))
+	fire_at="$(date -r "$EPOCH" '+%Y-%m-%d %H:%M:%S %Z')"
+	created="$(date '+%Y-%m-%d %H:%M:%S %Z')"
+
+	umask 077
+	mkdir -p "$JOBS_DIR" "$LOGS_DIR"
+	chmod 700 "$STATE_DIR" "$JOBS_DIR" "$LOGS_DIR"
+
+	id="$(date -r "$EPOCH" +%Y%m%d-%H%M%S)-$(printf '%04x' $((RANDOM % 65536)))"
+	while [[ -e "$JOBS_DIR/$id.meta" ]]; do
+		id="$(date -r "$EPOCH" +%Y%m%d-%H%M%S)-$(printf '%04x' $((RANDOM % 65536)))"
+	done
+	label="local.nudge.$id"
+	meta="$JOBS_DIR/$id.meta"
+	env_file="$JOBS_DIR/$id.env"
+	plist="$JOBS_DIR/$id.plist"
+
+	{
+		printf 'NUDGE_ID=%q\n' "$id"
+		printf 'NUDGE_HARNESS=%q\n' "$harness"
+		printf 'NUDGE_SESSION=%q\n' "$session"
+		printf 'NUDGE_MESSAGE=%q\n' "$message"
+		printf 'NUDGE_CWD=%q\n' "$cwd"
+		printf 'NUDGE_FIRE_AT=%q\n' "$fire_at"
+		printf 'NUDGE_CREATED=%q\n' "$created"
+		if ((${#extra[@]} > 0)); then
+			local extra_q a
+			extra_q=""
+			for a in "${extra[@]}"; do
+				extra_q+="$(printf '%q ' "$a")"
+			done
+			printf 'NUDGE_EXTRA=(%s)\n' "$extra_q"
+		else
+			printf 'NUDGE_EXTRA=()\n'
+		fi
+	} >"$meta"
+
+	# Snapshot the scheduling shell's environment so the harness finds its
+	# config, auth and PATH exactly as it would interactively.
+	export -p >"$env_file"
+	chmod 600 "$env_file"
+
+	{
+		cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>$label</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>$(xml_escape "$SELF")</string>
+    <string>__run</string>
+    <string>$(xml_escape "$meta")</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Year</key>
+    <integer>$year</integer>
+    <key>Month</key>
+    <integer>$month</integer>
+    <key>Day</key>
+    <integer>$day</integer>
+    <key>Hour</key>
+    <integer>$hour</integer>
+    <key>Minute</key>
+    <integer>$minute</integer>
+  </dict>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>$(xml_escape "$LOGS_DIR/$id.launchd.out.log")</string>
+  <key>StandardErrorPath</key>
+  <string>$(xml_escape "$LOGS_DIR/$id.launchd.err.log")</string>
+</dict>
+</plist>
+EOF
+	} >"$plist"
+
+	if ! plutil -lint "$plist" >/dev/null 2>&1; then
+		rm -f "$plist" "$meta" "$env_file"
+		die "generated invalid launchd plist"
+	fi
+
+	if ! launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null; then
+		rm -f "$plist" "$meta" "$env_file"
+		die "launchctl could not load the scheduled job"
+	fi
+
+	printf 'Nudged %s:%s at %s\n' "$harness" "$session" "$fire_at"
+	printf 'Job %s  (log: %s)\n' "$id" "$LOGS_DIR/$id.log"
+}
+
+cmd_list() {
+	local f id any=0
+	for f in "$JOBS_DIR"/*.meta; do
+		[[ -e "$f" ]] || continue
+		any=1
+		id="${f##*/}"
+		id="${id%.meta}"
+		(
+			# shellcheck source=/dev/null
+			. "$f"
+			local msg
+			msg="${NUDGE_MESSAGE//$'\n'/ }"
+			if ((${#msg} > 60)); then
+				msg="${msg:0:57}..."
+			fi
+			printf '%s\t%s\t%s:%s\t%s\n' "$id" "$NUDGE_FIRE_AT" "$NUDGE_HARNESS" "$NUDGE_SESSION" "$msg"
+		)
+	done
+	((any == 1)) || printf 'No pending nudges.\n'
+}
+
+cancel_one() {
+	local id="$1" label="local.nudge.$1" fire_at harness session
+	if [[ -f "$JOBS_DIR/$id.meta" ]]; then
+		# shellcheck source=/dev/null
+		. "$JOBS_DIR/$id.meta"
+		fire_at="$NUDGE_FIRE_AT"
+		harness="$NUDGE_HARNESS"
+		session="$NUDGE_SESSION"
+	fi
+	launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true
+	rm -f "$JOBS_DIR/$id.plist" "$JOBS_DIR/$id.meta" "$JOBS_DIR/$id.env"
+	if [[ -n "${fire_at:-}" ]]; then
+		printf 'Cancelled %s (%s:%s at %s)\n' "$id" "$harness" "$session" "$fire_at"
+	else
+		printf 'Cancelled %s\n' "$id"
+	fi
+}
+
+cmd_cancel() {
+	local pattern="${1:-}"
+	[[ -n "$pattern" ]] || die "usage: nudge cancel <job-id|prefix|all>"
+	local f id match="" count=0
+	if [[ "$pattern" == "all" ]]; then
+		for f in "$JOBS_DIR"/*.meta; do
+			[[ -e "$f" ]] || continue
+			id="${f##*/}"
+			cancel_one "${id%.meta}"
+		done
+		return
+	fi
+	for f in "$JOBS_DIR"/*.meta; do
+		[[ -e "$f" ]] || continue
+		id="${f##*/}"
+		id="${id%.meta}"
+		if [[ "$id" == "$pattern" || "$id" == "$pattern"* ]]; then
+			match="$id"
+			count=$((count + 1))
+		fi
+	done
+	if ((count == 0)); then
+		die "no pending nudge matches: $pattern"
+	elif ((count > 1)); then
+		die "ambiguous job prefix: $pattern (more than one match)"
+	fi
+	cancel_one "$match"
+}
+
+cmd_harnesses() {
+	printf 'Built-in:\n'
+	local h
+	for h in $BUILTIN_HARNESSES; do
+		printf '  %-8s -> %s\n' "$h" "$(harness_command "$h")"
+	done
+	if [[ -d "$ADAPTERS_DIR" ]]; then
+		local found=0 f
+		for f in "$ADAPTERS_DIR"/*; do
+			[[ -f "$f" && -x "$f" ]] || continue
+			if ((found == 0)); then
+				printf 'Custom (%s):\n' "$ADAPTERS_DIR"
+				found=1
+			fi
+			printf '  %s\n' "${f##*/}"
+		done
+	fi
+}
+
+cmd_run_internal() {
+	local meta="$1"
+	# shellcheck source=/dev/null
+	. "$meta"
+
+	local log="$LOGS_DIR/$NUDGE_ID.log"
+	local env_file="$JOBS_DIR/$NUDGE_ID.env"
+	if [[ -f "$env_file" ]]; then
+		# shellcheck source=/dev/null
+		. "$env_file"
+	fi
+
+	local status=0
+	{
+		printf '=== %s nudge %s: %s %s in %s ===\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')" "$NUDGE_ID" "$NUDGE_HARNESS" "$NUDGE_SESSION" "$NUDGE_CWD"
+		if ((${#NUDGE_EXTRA[@]} > 0)); then
+			run_adapter "$NUDGE_HARNESS" "$NUDGE_SESSION" "$NUDGE_MESSAGE" "$NUDGE_CWD" "${NUDGE_EXTRA[@]}" || status=$?
+		else
+			run_adapter "$NUDGE_HARNESS" "$NUDGE_SESSION" "$NUDGE_MESSAGE" "$NUDGE_CWD" || status=$?
+		fi
+		printf '=== %s exit=%s ===\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')" "$status"
+	} >>"$log" 2>&1
+
+	printf '%s\t%s\t%s\t%s\texit=%s\tfire_at=%s\n' \
+		"$(date '+%Y-%m-%d %H:%M:%S %Z')" "$NUDGE_ID" "$NUDGE_HARNESS" "$NUDGE_SESSION" "$status" "$NUDGE_FIRE_AT" >>"$HISTORY_FILE"
+
+	# Unload the one-shot launchd job. Everything above is already persisted;
+	# booting out our own job may end this process immediately, so it goes last.
+	rm -f "$meta" "$env_file" "$JOBS_DIR/$NUDGE_ID.plist"
+	launchctl bootout "gui/$(id -u)/local.nudge.$NUDGE_ID" >/dev/null 2>&1 || true
+
+	return "$status"
+}
+
+main() {
+	local cwd="$PWD"
+	local extra=()
+	while (($# > 0)); do
+		case "$1" in
+		-C | --cwd)
+			(($# >= 2)) || die "$1 requires a directory"
+			cwd="$2"
+			shift 2
+			;;
+		--arg)
+			(($# >= 2)) || die "--arg requires a value"
+			extra+=("$2")
+			shift 2
+			;;
+		-h | --help)
+			usage
+			exit 0
+			;;
+		--)
+			shift
+			break
+			;;
+		-*)
+			die "unknown option: $1 (see \`nudge --help\`)"
+			;;
+		*)
+			break
+			;;
+		esac
+	done
+
+	(($# >= 1)) || {
+		usage >&2
+		exit 1
+	}
+
+	case "$1" in
+	__run)
+		shift
+		(($# == 1)) || die "internal __run requires a meta file"
+		cmd_run_internal "$1"
+		return
+		;;
+	list)
+		cmd_list
+		return
+		;;
+	cancel)
+		shift
+		cmd_cancel "${1:-}"
+		return
+		;;
+	harnesses)
+		cmd_harnesses
+		return
+		;;
+	help)
+		usage
+		return
+		;;
+	esac
+
+	local when
+	case "$1" in
+	at)
+		(($# >= 2)) || die "at requires a time (HH:MM)"
+		when="$2"
+		shift 2
+		;;
+	in)
+		(($# >= 2)) || die "in requires a duration (e.g. 2h)"
+		when="$2"
+		shift 2
+		;;
+	now)
+		shift
+		local n_harness="$1" n_session="$2"
+		shift 2
+		local n_message="$*"
+		[[ -n "$n_harness" && -n "$n_session" && -n "$n_message" ]] || die "usage: nudge now <harness> <session> <message...>"
+		[[ -d "$cwd" ]] || die "working directory does not exist: $cwd"
+		if ((${#extra[@]} > 0)); then
+			run_adapter "$n_harness" "$n_session" "$n_message" "$cwd" "${extra[@]}"
+		else
+			run_adapter "$n_harness" "$n_session" "$n_message" "$cwd"
+		fi
+		return
+		;;
+	*)
+		when="$1"
+		shift
+		;;
+	esac
+
+	local harness="${1:-}" session="${2:-}"
+	(($# >= 3)) || die "usage: nudge <when> <harness> <session> <message...>"
+	shift 2
+	local message="$*"
+
+	if ((${#extra[@]} > 0)); then
+		cmd_add "$harness" "$session" "$when" "$message" "$cwd" "${extra[@]}"
+	else
+		cmd_add "$harness" "$session" "$when" "$message" "$cwd"
+	fi
+}
+
+main "$@"
