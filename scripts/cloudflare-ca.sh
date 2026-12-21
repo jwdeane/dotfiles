@@ -11,6 +11,9 @@
 #   4. Builds a combined CA bundle (macOS system roots + Cloudflare CA) for tools whose
 #      CA env vars replace rather than append to the default trust store (SSL_CERT_FILE,
 #      REQUESTS_CA_BUNDLE, CURL_CA_BUNDLE, AWS_CA_BUNDLE).
+#   Login LaunchAgents do not read shell startup files. The companion launchd-ca.sh
+#   publishes the cached Node CA at login and can wrap jobs that start concurrently.
+#
 #   5. Configures Firefox (and Firefox Developer Edition) to trust macOS enterprise roots
 #      via distribution/policies.json (Step 5).
 #
@@ -138,4 +141,6 @@ for app in \
 	fi
 done
 
+# Publish immediately in the current launchd session after provisioning.
+/bin/sh "$(dirname "$0")/launchd-ca.sh"
 echo "cloudflare-ca: ready (${source_label})"

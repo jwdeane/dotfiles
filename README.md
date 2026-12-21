@@ -52,3 +52,12 @@ Shell aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 - **Private overlay:** `~/.dotfiles-private` (private skills, private `[user]` git config at `~/.config/git/local`, homelab SSH hosts, private tasks) is loaded via `~/.config/mise/conf.d/90-private*.toml` so `mise dot apply` deploys both repos together.
 - **Agent skills:** Custom skills live in `home/.agents/skills/` and are symlinked into `~/.agents/skills/` and `~/.claude/skills/`; public skills are tracked in [skills-lock.json](home/skills-lock.json) (`mise run dot:skills`).
 - **Checks:** `hk` runs `shfmt`, `shellcheck`, and `gitleaks` on commit and `gitleaks` on push; GitHub Actions runs the same checks on push and PRs.
+
+On macOS, the `com.dotfiles.cloudflare-ca` login agent publishes
+`NODE_EXTRA_CA_CERTS` for new jobs in the GUI user's launchd session.
+After the first dotfiles apply, load the agent with
+`launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.dotfiles.cloudflare-ca.plist"`
+or sign in again. Jobs that can start concurrently with the login agent can
+prefix their command with `/bin/sh "$HOME/.dotfiles/scripts/launchd-ca.sh"`
+to load the same cached CA before Node starts. Run `mise run dot:ca` to refresh
+the cache and publish its path in the current session.
