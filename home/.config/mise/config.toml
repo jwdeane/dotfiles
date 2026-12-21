@@ -28,6 +28,7 @@ exclude = [".DS_Store"]
 # Custom skills: dir-symlinked per skill (Codex requires dir symlinks, not file symlinks;
 # Claude Code does not read ~/.agents/skills natively).
 [dotfiles]
+"~/Library/LaunchAgents/com.dotfiles.cloudflare-ca.plist" = { source = "~/.dotfiles/templates/com.dotfiles.cloudflare-ca.plist", mode = "template" }
 "~/.agents/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
 "~/.claude/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
 "~/.commandcode/skills" = { source = "~/.agents/skills", mode = "symlink" }

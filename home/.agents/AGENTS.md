@@ -24,6 +24,13 @@ When asked to land or commit a change in `~/.dotfiles`, validate it, commit and 
 - There is no `dot:deploy` task. On each machine, deploy from `~/.dotfiles` with `git pull --ff-only && mise dot apply --prune` (what `mise run dot:apply` runs); run `mise bootstrap` only when packages, tools, or services must change.
 - This machine deploys directly. For other machines: find them with `rex hosts list --json`, confirm the target with `rex -S <host> whoami --json`, then run that command in a dedicated session (`rex -S <host> new dotfiles-deploy --json`), verify the commit and `mise dot status` output, and kill the session afterward. Hosts missing from `rex hosts list` are offline — skip them and say so.
 
+## macOS LaunchAgents and LaunchDaemons
+
+- Give each job a descriptive reverse-DNS `Label` and an executable filename that clearly identifies its purpose.
+- Launch executable scripts directly with a shebang. Avoid generic interpreters such as `sh`, `bash`, `node`, or `python` in `Program` or `ProgramArguments[0]`. macOS may show that name in background activity notifications.
+- After registration, check the job’s `Name` in `sfltool dumpbtm` and fix generic names.
+- Remove temporary jobs and their files when finished. Complete cleanup before a job unloads itself, since unloading can terminate it. Verify the job is unloaded and its plist is gone.
+
 ## File Transfers
 
 Prefer rsync over mv/cp when resumability, verification, or safe recovery from interruption matters—especially across filesystems. Always show transfer progress.

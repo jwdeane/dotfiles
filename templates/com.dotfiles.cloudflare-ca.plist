@@ -6,9 +6,7 @@
   <string>com.dotfiles.cloudflare-ca</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/sh</string>
-    <string>-c</string>
-    <string>exec /bin/sh "$HOME/.dotfiles/scripts/launchd-ca.sh"</string>
+    <string>{{ env.HOME }}/.dotfiles/scripts/cloudflare-ca-login</string>
   </array>
   <key>RunAtLoad</key>
   <true/>
