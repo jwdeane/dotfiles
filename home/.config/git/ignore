@@ -49,3 +49,6 @@ Thumbs.db
 
 **/.claude/settings.local.json
 .commandcode/
+
+# Linked worktrees (git twig), see ~/AGENTS.md
+.worktrees/

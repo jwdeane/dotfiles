@@ -15,6 +15,9 @@
 Prefer `git twig new` over `git worktree add` for isolated checkouts. Twig creates ordinary linked worktrees using copy-on-write where supported and falls back to Git otherwise. If mise isn't active, use `mise x -- git twig …`.
 
 - Read `git twig skill` and inspect `git twig list` before creation or cleanup. In scripts, parse `git twig list --porcelain -z` as NUL-delimited records.
+- Put worktrees in `.worktrees/<branch>` at the main checkout's root, with branch slashes as hyphens (`feat/x` → `.worktrees/feat-x`). It's ignored globally via `~/.config/git/ignore`; don't add per-repo ignores. Repository instructions and client-managed locations (e.g. `~/.codex/worktrees`) take precedence; leave existing worktrees where they are.
+- The main checkout is the first entry in `git twig list`; resolve paths from there so worktrees never nest inside each other. Create `.worktrees/` first, because twig falls back to a full stock Git checkout when the parent directory is missing: `mkdir -p .worktrees && git twig new --no-track -b feat/x .worktrees/feat-x <base>`.
+- Nested worktrees inherit from the main checkout: mise merges its `mise.toml`, and Node can resolve its `node_modules`. Install dependencies in the worktree before trusting results. Never run `git clean -ffdx` in the main checkout; it deletes `.worktrees/`.
 - Confirm the base revision and choose an unused destination. Check ownership and local changes before cleanup. Ask before removing, pruning, resetting, moving, or adopting existing worktrees.
 
 ## Dotfiles Deployment
