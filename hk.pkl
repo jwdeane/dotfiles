@@ -3,12 +3,12 @@ import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtin
 
 local shfmt_step = (Builtins.shfmt) {
   match_any = null
-  glob = List("install.sh", "scripts/*.sh")
+  glob = List("install.sh", "scripts/*.sh", "home/.local/bin/op-lab")
 }
 
 local shellcheck_step = (Builtins.shellcheck) {
   match_any = null
-  glob = List("install.sh", "scripts/*.sh")
+  glob = List("install.sh", "scripts/*.sh", "home/.local/bin/op-lab")
 }
 
 local gitleaks_staged = (Builtins.gitleaks) {
@@ -38,6 +38,7 @@ hooks {
 
   ["check"] {
     steps {
+      ["agent-env"] { check = "scripts/test-agent-env.sh" }
       ["shfmt"] = shfmt_step
       ["shellcheck"] = shellcheck_step
       ["gitleaks"] = Builtins.gitleaks

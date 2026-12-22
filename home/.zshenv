@@ -95,3 +95,13 @@ if [[ -d "$HOME/.config/sfw/bin" ]]; then
   path=("$HOME/.config/sfw/bin" ${path:#"$HOME/.config/sfw/bin"})
   export PATH
 fi
+
+# Agent tool shells must never raise a 1Password prompt. Claude, Codex and Pi
+# also set these natively (merge/, home/.pi); this covers Amp and Antigravity.
+# Interactive shells are left alone, so your own commits stay signed.
+if [[ ! -o interactive && -n "${CLAUDECODE:-}${CODEX_THREAD_ID:-}${AMP_CURRENT_THREAD_ID:-}${ANTIGRAVITY_AGENT:-}${ANTIGRAVITY_CONVERSATION_ID:-}" ]]; then
+  export GIT_CONFIG_COUNT=1
+  export GIT_CONFIG_KEY_0=commit.gpgsign
+  export GIT_CONFIG_VALUE_0=false
+  export OP_BIOMETRIC_UNLOCK_ENABLED=false
+fi

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Run one command with the read-only `lab` service account, so `op` and `fnox`
+# never raise a desktop prompt. The token is never printed, and only this
+# command and its children receive it.
+set -euo pipefail
+
+token_file="${OP_LAB_ENV_FILE:-$HOME/.config/homelab/1password-service-account.env}"
+
+if (($# == 0)); then
+	echo "usage: op-lab <command> [args...]" >&2
+	exit 64
+fi
+if [[ ! -r "$token_file" ]]; then
+	echo "op-lab: cannot read $token_file" >&2
+	exit 78
+fi
+
+token=""
+while IFS= read -r line || [[ -n "$line" ]]; do
+	line="${line#export }"
+	if [[ "$line" == OP_SERVICE_ACCOUNT_TOKEN=* ]]; then
+		token="${line#*=}"
+	fi
+done <"$token_file"
+token="${token#[\"\']}"
+token="${token%[\"\']}"
+
+if [[ -z "$token" ]]; then
+	echo "op-lab: no OP_SERVICE_ACCOUNT_TOKEN in $token_file" >&2
+	exit 78
+fi
+
+export OP_SERVICE_ACCOUNT_TOKEN="$token"
+export OP_BIOMETRIC_UNLOCK_ENABLED=false
+exec "$@"

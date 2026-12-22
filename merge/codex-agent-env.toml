@@ -1,0 +1,6 @@
+# Codex tool shells must never raise a 1Password prompt. See scripts/test-agent-env.sh.
+[shell_environment_policy.set]
+GIT_CONFIG_COUNT = "1"
+GIT_CONFIG_KEY_0 = "commit.gpgsign"
+GIT_CONFIG_VALUE_0 = "false"
+OP_BIOMETRIC_UNLOCK_ENABLED = "false"

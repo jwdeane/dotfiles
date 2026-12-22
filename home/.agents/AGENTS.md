@@ -92,3 +92,11 @@ Always use [`rich-input`](https://github.com/bramus/rich-input) (`<rich-input>`,
 - **Trust & explainability**: Treat unknown keywords and out-of-vocabulary values as loud no-matches with accessible inline text diagnostics (not just wavy underlines) and one-click "Did you mean?" fixups. Sync query state to URL `?q=` (debounced `replaceState`) and preserve focus/caret across live/SSE re-renders.
 - **High-leverage UX patterns**: Unify quick-filter tabs with query syntax (single source of truth), offer clickable clause pills to flip negation (`+`/`−`) or remove terms without caret editing (especially helpful on mobile), support click-to-filter (`Shift+Click` to exclude) on row metadata, and bind `/` to focus and `Esc` to clear.
 - **Cross-browser verification**: `OpaqueRange` gives native `<input>` highlighting on Chromium 152+, while Safari/Firefox use `<rich-input>`'s `[contenteditable]` fallback; style shadow parts (`::part(input)`, `::part(control)`, `::part(popover)`) and `::highlight(...)` explicitly for the app theme and test both paths.
+
+## 1Password
+
+Never raise a 1Password prompt: the owner is usually not at the screen, and the task stalls.
+
+- Agent shells set `commit.gpgsign=false` and `OP_BIOMETRIC_UNLOCK_ENABLED=false`. Don't override them or sign commits or tags.
+- `lab` vault secrets: `op-lab <command>` (read-only service account), for example `op-lab fnox exec -- terraform plan`. Never print the token.
+- `root` vault: owner-only. Don't try or retry it. Finish everything else, then give the owner the exact command to run.

@@ -51,6 +51,7 @@ exclude = [".DS_Store"]
 # Plannotator Codex hook/config, Inbox MCP servers, and Amp/Antigravity merges;
 # runtime state and an app's other settings stay local.
 "~/.codex/config.toml/plannotator" = { source = "~/.dotfiles/merge/codex-plannotator.toml", merge = true, template = "tera" }
+"~/.codex/config.toml/agent-env" = { source = "~/.dotfiles/merge/codex-agent-env.toml", merge = true }
 "~/.codex/hooks.json/plannotator" = { source = "~/.dotfiles/merge/codex-plannotator-hooks.json", merge = true, template = "tera" }
 "~/.config/amp/settings.json/plannotator" = { source = "~/.dotfiles/merge/amp-plannotator.json", merge = true, template = "tera" }
 "~/.gemini/config/mcp_config.json/plannotator" = { source = "~/.dotfiles/merge/antigravity-plannotator.json", merge = true, template = "tera" }
