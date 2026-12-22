@@ -33,6 +33,7 @@ mise run dot:apply     # pull, deploy symlinks, templates, merges, and prune sta
 mise run dot:packages  # install Homebrew formulae, casks, tap casks, and mise tools
 mise run dot:skills    # restore public agent skills from ~/skills-lock.json
 mise run dot:opencode  # wire the OpenCode Console CLI (npx default) into Pi (interactive sign-in)
+mise run dot:pi-roam   # install or upgrade Pi Roam's server and ensure it is running
 mise run dot:rex       # apply Rex app prefs (skip onboarding, Remote Control, theme, font, density)
 mise run dot:bat       # rebuild bat's syntax/theme cache after a bat upgrade
 mise run dot:ca        # sync Cloudflare Zero Trust CA, combined CA bundle, and Firefox roots
@@ -46,7 +47,8 @@ Shell aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 ## How It Works
 
 - **Live symlinks & merges:** Files under `home/` and `packages/` are symlinked directly, so edits on either side update the repo. Runtime-mutated configs (`~/.claude/settings.json`, `~/.codex/config.toml`, `~/.config/amp/settings.json`, `~/.gemini/config/mcp_config.json`) use `merge = true` from `merge/` so local app state stays out of git.
-- **Shared packages:** One shared package list in `packages/` applies identically across Macs. Self-updating CLIs (`claude`, `codex`, `agy`, `amp`, `opencode`, `plannotator`, `mise`) use their native installers.
+- **Shared packages:** One shared package list in `packages/` applies identically across Macs. Fast-moving standalone CLIs (`claude`, `codex`, `agy`, `amp`, `opencode`, `plannotator`, `pi-roam`, `mise`) use native installers.
+- **Pi Roam:** Bootstrap installs the server via its native installer when missing; `mise run dot:pi-roam` upgrades and starts it (the installer leaves Radius enrollment alone).
 - **Plannotator:** Bootstrap installs the CLI and shared skills; Pi/OpenCode use their extensions/plugins, Codex/Amp/Antigravity use merged hooks/MCP config, and `scripts/plannotator.sh` installs Amp's plugin.
 - **Supply-chain firewall:** [Socket Firewall Free](https://socket.dev/features/firewall) (`npm:sfw`) wraps `npm`, `pnpm`, `yarn`, `pip`, `uv`, and `cargo` via PATH wrappers in `~/.config/sfw/bin`.
 - **Private overlay:** `~/.dotfiles-private` (private skills, private `[user]` git config at `~/.config/git/local`, homelab SSH hosts, private tasks) is loaded via `~/.config/mise/conf.d/90-private*.toml` so `mise dot apply` deploys both repos together.
