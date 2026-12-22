@@ -5,7 +5,7 @@
  * another (for example mair). `rex open` sends a file through the terminal to
  * the client and opens it in its default app, or opens a URL in its browser.
  *
- *   /rex-open                      open the file shown in the pane to the left
+ *   /rex-open                      open the file shown in an adjacent pane
  *   /rex-open path/or/url          open an explicit path (relative to cwd) or URL
  *   /rex-open --client mair PATH   choose a Rex client explicitly
  *
@@ -172,42 +172,36 @@ function collectLayout(node: LayoutNode | undefined, out: Map<string, number[]>)
 	}
 }
 
-function leftBlocks(session: { windows?: WindowInfo[] }, windowId: string | undefined, currentId: string) {
-	let fallbackWindow: WindowInfo | undefined;
+function neighborBlocks(session: { windows?: WindowInfo[] }, windowId: string | undefined, currentId: string) {
+	let currentRect: number[] | undefined;
 	const candidates: Array<{ blockId: string; rect: number[] }> = [];
 
-	for (const window of session.windows ?? []) {
-		if (windowId && window.window_id !== windowId) continue;
-		fallbackWindow ??= window;
+	const windows = (session.windows ?? []).filter((window) => !windowId || window.window_id === windowId);
+	const orderedWindows = windows.length > 0 ? windows : (session.windows ?? []);
+
+	for (const window of orderedWindows) {
 		for (const layer of window.layers ?? []) {
 			const rects = new Map<string, number[]>();
 			collectLayout(layer.layout, rects);
-			const currentRect = rects.get(currentId);
-			if (!currentRect) continue;
-			for (const [blockId, rect] of rects) {
-				if (blockId === currentId) continue;
-				if (rect[0] + rect[2] <= currentRect[0] + 1e-6) {
-					candidates.push({ blockId, rect });
-				}
+			const rect = rects.get(currentId);
+			if (!rect) continue;
+			currentRect = rect;
+			for (const [blockId, otherRect] of rects) {
+				if (blockId !== currentId) candidates.push({ blockId, rect: otherRect });
 			}
-			if (candidates.length > 0) break;
+			break;
 		}
-		if (candidates.length > 0) break;
+		if (currentRect) break;
 	}
 
-	if (candidates.length === 0 && fallbackWindow) {
-		// No pane to the left: fall back to the other panes in the window.
-		for (const layer of fallbackWindow.layers ?? []) {
-			const rects = new Map<string, number[]>();
-			collectLayout(layer.layout, rects);
-			for (const [blockId, rect] of rects) {
-				if (blockId !== currentId) candidates.push({ blockId, rect });
-			}
-		}
-	}
-
-	// Nearest to the left first.
-	candidates.sort((a, b) => b.rect[0] + b.rect[2] - (a.rect[0] + a.rect[2]));
+	if (!currentRect) return [];
+	const center = (rect: number[]) => [rect[0] + rect[2] / 2, rect[1] + rect[3] / 2];
+	const [currentX, currentY] = center(currentRect);
+	const distance = (rect: number[]) => {
+		const [x, y] = center(rect);
+		return Math.hypot(x - currentX, y - currentY);
+	};
+	candidates.sort((a, b) => distance(a.rect) - distance(b.rect));
 	return candidates.map((candidate) => candidate.blockId);
 }
 
@@ -221,7 +215,7 @@ async function paneCwd(blockId: string): Promise<string | undefined> {
 	return data?.foreground?.cwd ?? data?.ancestors?.[0]?.cwd;
 }
 
-async function findLeftPaneFiles(): Promise<{ candidates: FileCandidate[]; error?: string }> {
+async function findNeighborPaneFiles(): Promise<{ candidates: FileCandidate[]; error?: string }> {
 	const blockId = process.env.REX_BLOCK;
 	if (!blockId) return { candidates: [], error: "REX_BLOCK is not set; pass a path or URL instead." };
 
@@ -246,7 +240,7 @@ async function findLeftPaneFiles(): Promise<{ candidates: FileCandidate[]; error
 
 	const candidates: FileCandidate[] = [];
 	const seen = new Set<string>();
-	for (const siblingId of leftBlocks(session, windowId, blockId)) {
+	for (const siblingId of neighborBlocks(session, windowId, blockId)) {
 		const capture = await runRex(["capture", "-b", siblingId, "--trim"]);
 		if (capture.code !== 0) continue;
 		const cwd = await paneCwd(siblingId);
@@ -258,7 +252,7 @@ async function findLeftPaneFiles(): Promise<{ candidates: FileCandidate[]; error
 	}
 
 	if (candidates.length === 0) {
-		return { candidates, error: "No file path found in the adjacent pane; pass a path or URL." };
+		return { candidates, error: "No file path found in an adjacent pane; pass a path or URL." };
 	}
 	return { candidates };
 }
@@ -324,14 +318,14 @@ async function chooseInferredTarget(
 	ctx: ExtensionContext,
 	interactive: boolean,
 ): Promise<{ target?: string; error?: string }> {
-	const { candidates, error } = await findLeftPaneFiles();
+	const { candidates, error } = await findNeighborPaneFiles();
 	if (candidates.length === 0) {
 		if (interactive && ctx.hasUI) {
 			const entered = await ctx.ui.input("Open on Rex client (path or URL):", "");
 			if (!entered?.trim()) return { error: error ?? "No target selected." };
 			return { target: entered.trim() };
 		}
-		return { error: error ?? "No file found in the adjacent pane." };
+		return { error: error ?? "No file found in an adjacent pane." };
 	}
 	if (candidates.length === 1) return { target: candidates[0].path };
 	if (interactive && ctx.hasUI) {
@@ -349,7 +343,7 @@ async function chooseInferredTarget(
 
 export default function rexOpenExtension(pi: ExtensionAPI) {
 	pi.registerCommand("rex-open", {
-		description: "Open a file or URL on the Rex client (default: file shown in the pane to the left)",
+		description: "Open a file or URL on the Rex client (default: file shown in an adjacent pane)",
 		handler: async (args, ctx) => {
 			const { client, rest } = parseClientFlag(args);
 			try {
@@ -378,12 +372,12 @@ export default function rexOpenExtension(pi: ExtensionAPI) {
 		name: "rex_open",
 		label: "Open on Rex client",
 		description:
-			"Open a file from this machine or a URL on the Rex client across the Rex boundary (for example, open a file shown in the pane to the left on the laptop's default app). Omit target to use the file shown in the adjacent pane (prefers the pane to the left).",
+			"Open a file from this machine or a URL on the Rex client across the Rex boundary (for example, open a file shown in an adjacent pane on the laptop's default app). Omit target to use the file shown in the nearest adjacent pane, regardless of whether it is left, right, above, or below.",
 		parameters: Type.Object({
 			target: Type.Optional(
 				Type.String({
 					description:
-						"File path on this machine (absolute, ~/..., or relative to the working directory) or URL. Omit to detect the file shown in the pane to the left.",
+						"File path on this machine (absolute, ~/..., or relative to the working directory) or URL. Omit to detect the file shown in an adjacent pane in any direction.",
 				}),
 			),
 			client: Type.Optional(
@@ -401,7 +395,7 @@ export default function rexOpenExtension(pi: ExtensionAPI) {
 					const inferred = await chooseInferredTarget(ctx, false);
 					if (!inferred.target) {
 						return {
-							content: [{ type: "text", text: inferred.error ?? "No file found in the adjacent pane." }],
+							content: [{ type: "text", text: inferred.error ?? "No file found in an adjacent pane." }],
 							details: { opened: false },
 						};
 					}
