@@ -5,8 +5,8 @@ description: >-
   CLI (a one-shot macOS launchd job that survives shell and agent exits). Use
   when the person asks to nudge, resume or continue a session at a time, or
   when they paste an agent session status block showing usage limits and
-  reset times (headed `nudge >_`): that paste means schedule a nudge at the
-  reset time, without asking what they mean.
+  reset times (headed `nudge >_`) or Pi `/session-id` output (`Session ID:`
+  and `Directory:`): schedule a nudge, without asking what they mean.
 ---
 
 # Nudge
@@ -15,25 +15,26 @@ description: >-
 time. Jobs are one-shot macOS LaunchAgents under `~/.local/state/nudge/jobs`,
 so they fire even when no agent or shell is running.
 
-## A pasted session status block means "nudge at reset"
+## A pasted session handle means "schedule a nudge"
 
-When the person pastes an agent status block (headed `nudge >_`, with fields
-like `OpenAI Codex (v…)`, `Thread name`, `Session`, `Directory`,
-`Context window`, `5h limit`, `Weekly limit`) with no other instruction, they
-mean: schedule a message to that session when its rate limit resets.
+When the person pastes either kind of session handle, they mean: schedule a
+message to that session. Don't ask what they mean.
 
-- Harness: from the product name (`OpenAI Codex` → `codex`; `Claude Code` →
-  `claude`; `pi` → `pi`).
-- Session: the `Session:` value.
-- Reset: from the soonest exhausted limit (`0% left`) and its reset time
-  (`resets HH:MM`, local time). If two are exhausted, use the earlier reset.
-- Working directory: the block's `Directory:` (expand `~`), passed as `-C`.
-- Message: `Usage limit reset - continue.`
+- **Pi `/session-id` output** (`Session ID: <id>` and `Directory: <dir>`, also
+  copied to the clipboard): harness `pi`, with the id and directory from the
+  paste. Use the time and message the person gave.
+- **Agent status block** (headed `nudge >_`, with fields like
+  `OpenAI Codex (v…)`, `Thread name`, `Session`, `Directory`, `Context
+  window`, `5h limit`, `Weekly limit`): harness from the product name
+  (`OpenAI Codex` → `codex`; `Claude Code` → `claude`), session and directory
+  from those fields. With no other instruction, use the soonest exhausted
+  limit (`0% left`), its reset time (`resets HH:MM`, local time; earlier if
+  two are exhausted), and the message `Usage limit reset - continue.`.
 
-Then run and confirm:
+Expand `~` in the directory and pass it as `-C`. Then run and confirm:
 
 ```bash
-nudge -C <directory> <HH:MM> <harness> <session> "Usage limit reset - continue."
+nudge -C <directory> <HH:MM> <harness> <session> "<message>"
 nudge list
 ```
 
