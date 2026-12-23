@@ -4,6 +4,10 @@
 - Never put `#` comments inside copy-and-pasteable shell command blocks; put explanations in prose outside the block (interactive `zsh` rejects `#` comments).
 - Keep copy-and-pasteable commands and code mindful of line breaks so copying and pasting always succeeds (no accidental hard-wrapping or broken multi-line continuations).
 
+## Agent Sessions
+
+- Brief new agent sessions with full context and evidence; clarify ambiguous terms first.
+
 ## Verification
 
 - Verify claims, assumptions, and peer critiques against primary sources (code, docs, read-only probes) before adopting or repeating them. Never accept another agent's assertion unverified.
