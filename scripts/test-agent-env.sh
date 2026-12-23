@@ -49,6 +49,16 @@ done
 [[ -z "$(shell_env zsh -c env)" ]] || fail "zshenv changed a shell that is not an agent's"
 [[ -z "$(shell_env CLAUDECODE=1 zsh -d -i -c env 2>/dev/null)" ]] || fail "zshenv changed an interactive shell"
 
+# No agent shell may load an alias that stops to ask.
+asking() {
+	env -i PATH="$PATH" HOME="$tmp" "$@" zsh -f -c 'source "$1" >/dev/null 2>&1; alias ln mv rm' zsh \
+		"$repo/home/.config/zsh/aliases" | grep -c -- '-i' || true
+}
+[[ "$(asking)" == 3 ]] || fail "your own shell lost its ln, mv or rm prompt"
+for marker in CLAUDECODE CODEX_THREAD_ID AMP_CURRENT_THREAD_ID ANTIGRAVITY_AGENT ANTIGRAVITY_CONVERSATION_ID; do
+	[[ "$(asking "$marker=1")" == 0 ]] || fail "aliases still ask with $marker"
+done
+
 cat >"$tmp/signer" <<SIGNER
 #!/bin/sh
 echo called >>"$tmp/signer.log"
@@ -91,6 +101,24 @@ if command -v op >/dev/null 2>&1; then
 	fi
 	grep -q "No accounts configured" "$tmp/op.out" || fail "op failed for an unexpected reason"
 fi
+
+# Amp runs bash, so its plugin prefixes each command. Run what it would run.
+got="$(env -i PATH="$PATH" HOME="$tmp" node --input-type=module -e '
+const { default: plugin } = await import(process.argv[1]);
+let handler;
+plugin({ on: (_, f) => (handler = f), helpers: { shellCommandFromToolCall: (e) => ({ command: e.input.cmd }) } });
+process.stdout.write(handler({ input: { cmd: "env" } }).input.cmd);
+' "$repo/home/.config/amp/plugins/no-1password-prompts.ts" | env -i PATH="$PATH" bash | grep -E "$pattern" | sort)"
+[[ "$got" == "$want" ]] || fail "amp plugin env"
+
+agent_identity() {
+	env -i PATH="$PATH" HOME="$tmp" SHELL=/bin/sh "$@" ssh -T -F "$repo/home/.ssh/agent-shells.conf" -G host.invalid |
+		grep -c '^identityagent none$' || true
+}
+[[ "$(agent_identity OP_BIOMETRIC_UNLOCK_ENABLED=false)" == 1 ]] || fail "agent ssh can still ask the 1Password agent"
+[[ "$(agent_identity)" == 0 ]] || fail "your own ssh lost its agent"
+first_include="$(grep -n -E '^Include ~/.ssh/(agent-shells.conf|config.d)' "$repo/home/.ssh/config" | head -1)"
+[[ "$first_include" == *agent-shells.conf ]] || fail "agent-shells.conf must be included before config.d"
 
 op_lab="$repo/home/.local/bin/op-lab"
 printf 'export OP_SERVICE_ACCOUNT_TOKEN="dummy-token"\n' >"$tmp/token.env"

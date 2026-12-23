@@ -24,10 +24,14 @@ alias ll="eza -l --icons --git -a"
 alias llt="eza -lag -F --git -T -L 2 --group-directories-first"
 alias lla="ls -lah"
 # file mgmt
-alias ln="ln -i"
 alias mkdir="mkdir -pv"
-alias mv="mv -i"
-alias rm="rm -i"
+# Ask before overwriting or deleting, except in agent shells: nobody is there to
+# answer, so the command hangs.
+if [[ -z "${CLAUDECODE:-}${CODEX_THREAD_ID:-}${AMP_CURRENT_THREAD_ID:-}${ANTIGRAVITY_AGENT:-}${ANTIGRAVITY_CONVERSATION_ID:-}" ]]; then
+  alias ln="ln -i"
+  alias mv="mv -i"
+  alias rm="rm -i"
+fi
 # git
 alias lg="lazygit"
 alias ga="git add"

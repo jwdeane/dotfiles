@@ -99,4 +99,15 @@ Never raise a 1Password prompt: the owner is usually not at the screen, and the 
 
 - Agent shells set `commit.gpgsign=false` and `OP_BIOMETRIC_UNLOCK_ENABLED=false`. Don't override them or sign commits or tags.
 - `lab` vault secrets: `op-lab <command>` (read-only service account), for example `op-lab fnox exec -- terraform plan`. Never print the token.
+- SSH: use tailnet names, which need no key. LAN break-glass SSH is off in agent shells.
 - `root` vault: owner-only. Don't try or retry it. Finish everything else, then give the owner the exact command to run.
+
+## Running Unattended
+
+A task must not stall waiting for the owner.
+
+- Ask for every approval or answer you can foresee in one question at the start, then keep working on whatever it doesn't block.
+- Delete only literal paths. `rm` on a variable or glob can raise a safety prompt that waits for a person.
+- Run git as a plain command from inside the worktree. Isolated worktrees refuse `cd` to the shared checkout, `-C` with a variable, and compound git commands.
+- zsh: quote globs (`--include='*.ts'`), don't split a command held in `$var`, don't assign `status` or `path`, and don't name a function after an alias.
+- Before using Docker, start it if the daemon is down (`orb start`). Check a tool exists with `command -v` before relying on it.
