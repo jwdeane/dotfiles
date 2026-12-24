@@ -131,6 +131,7 @@ mise bootstrap packages apply -y
 for cask in anomalyco/tap/hex nkzw-tech/tap/codiff; do
   brew list --cask "${cask##*/}" >/dev/null 2>&1 || brew install --cask "$cask"
 done
+brew upgrade --cask nkzw-tech/tap/codiff
 mise install
 mise prune --tools
 mise reshim
