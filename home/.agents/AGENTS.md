@@ -7,6 +7,9 @@
 ## Agent Sessions
 
 - Brief new agent sessions with full context and evidence; clarify ambiguous terms first.
+- When sending input to another agent session via `rex send`, always follow with `rex send-key -b <block> enter`, then verify delivery with `rex capture -b <block>` (confirming the prompt submitted or shows `Queued`) before reporting the handoff complete. Never claim a message was delivered without observing it.
+- Before designing follow-up work on a repo shared with another active agent session, inspect the peer branch HEAD (`git log`) and pane state (`rex capture`) so edits build on current commits rather than stale assumptions.
+- Keep substantive handoff state in durable records (commits, PR comments, or docs) and use terminal pings as short pointers rather than the sole record.
 
 ## Verification
 
