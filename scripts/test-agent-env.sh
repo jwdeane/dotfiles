@@ -51,6 +51,7 @@ done
 
 # No agent shell may load an alias that stops to ask.
 asking() {
+	# shellcheck disable=SC2016 # expanded by the child zsh
 	env -i PATH="$PATH" HOME="$tmp" "$@" zsh -f -c 'source "$1" >/dev/null 2>&1; alias ln mv rm' zsh \
 		"$repo/home/.config/zsh/aliases" | grep -c -- '-i' || true
 }
