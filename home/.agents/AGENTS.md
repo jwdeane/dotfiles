@@ -77,7 +77,9 @@ This makes expired Access sessions return `401 Unauthorized` instead of a browse
 
 Omit this header from manual curl examples that supply `CF-Access-Client-Id` and `CF-Access-Client-Secret`, and from `cloudflared access curl` commands. Local requests with mocked Access do not need it either.
 
-Never test whether an Access app is exposed from a machine running Cloudflare WARP: WARP identity can act as an Access identity source (enabled per app / in device enrollment permissions), so unsigned requests from that Mac get signed in as the owner and return data. A 200 there proves nothing. Probe from a machine with WARP off and no Access session (or check the Access policy/audit logs); signed-out probes should return 401, not data.
+`cloudflared access curl` requires the target URL as its **first** argument (before `-sS`, `-X`, etc.). It does not use WARP auth: it checks `~/.cloudflared/` first and opens a browser login flow when no cached JWT exists (authenticate once with `cloudflared access login <url>`).
+
+Never test whether an Access app is exposed from a machine running Cloudflare WARP: WARP identity can act as an Access identity source (enabled per app / in device enrollment permissions), so unsigned requests without `X-Requested-With: XMLHttpRequest` (for example `HEAD` or browser navigation) can get signed in as the owner and return `200` with data. Conversely, `X-Requested-With: XMLHttpRequest` suppresses inline WARP-as-Auth (returning `401` even while WARP is connected), so a `401` with that header does not prove WARP-as-Auth is disabled. Probe from a machine with WARP off and no Access session (or check the Access policy/audit logs); signed-out probes should return `401`, not data.
 
 ## MCP Events
 
