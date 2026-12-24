@@ -52,9 +52,11 @@ exclude = [".DS_Store"]
 # runtime state and an app's other settings stay local.
 "~/.codex/config.toml/plannotator" = { source = "~/.dotfiles/merge/codex-plannotator.toml", merge = true, template = "tera" }
 "~/.codex/config.toml/agent-env" = { source = "~/.dotfiles/merge/codex-agent-env.toml", merge = true }
+"~/.codex/config.toml/yolo" = { source = "~/.dotfiles/merge/codex-yolo.toml", merge = true }
 "~/.codex/hooks.json/plannotator" = { source = "~/.dotfiles/merge/codex-plannotator-hooks.json", merge = true, template = "tera" }
 "~/.config/amp/settings.json/plannotator" = { source = "~/.dotfiles/merge/amp-plannotator.json", merge = true, template = "tera" }
 "~/.gemini/config/mcp_config.json/plannotator" = { source = "~/.dotfiles/merge/antigravity-plannotator.json", merge = true, template = "tera" }
+"~/.gemini/antigravity-cli/settings.json/dotfiles" = { source = "~/.dotfiles/merge/antigravity-settings.json", merge = true }
 
 [bootstrap.repos]
 "~/.config/bat/syntaxes/just_sublime" = { url = "https://github.com/nk9/just_sublime.git" }

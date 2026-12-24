@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "permission": "allow",
   "instructions": ["./instructions/bash-validation.md"],
   "plugin": ["@plannotator/opencode@latest"],
   "autoupdate": true,
