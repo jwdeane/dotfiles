@@ -5,6 +5,15 @@ subagent: true
 mainAgent: true
 model: inherit
 commandExecutionPolicy: auto
+tools:
+  - read_file
+  - edit_file
+  - write_file
+  - run_command
+  - manage_task
+  - schedule
+  - search_web
+  - send_message
 ---
 
 # Pair Agent
