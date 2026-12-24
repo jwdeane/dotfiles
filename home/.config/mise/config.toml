@@ -146,7 +146,7 @@ description = "Rebuild bat's syntax/theme cache when bat was upgraded or custom 
 run = "~/.dotfiles/scripts/bat-rebuild.sh"
 
 [tasks."dot:ca"]
-description = "Sync Cloudflare Zero Trust root CA, combined CA bundle, and Firefox enterprise roots"
+description = "Sync Cloudflare Zero Trust root CA, combined CA bundle, Firefox roots, and BuildKit proxy builder"
 run = "~/.dotfiles/scripts/cloudflare-ca.sh"
 
 [tasks."dot:rex"]

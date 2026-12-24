@@ -36,6 +36,15 @@ if [[ "$OSTYPE" == darwin* ]]; then
     export REQUESTS_CA_BUNDLE="$HOME/.local/share/cloudflare-ca/ca-bundle.pem"
     export CURL_CA_BUNDLE="$HOME/.local/share/cloudflare-ca/ca-bundle.pem"
     export AWS_CA_BUNDLE="$HOME/.local/share/cloudflare-ca/ca-bundle.pem"
+    export GIT_SSL_CAINFO="$HOME/.local/share/cloudflare-ca/ca-bundle.pem"
+    export COMPOSER_CAFILE="$HOME/.local/share/cloudflare-ca/ca-bundle.pem"
+    export CARGO_HTTP_CAINFO="$HOME/.local/share/cloudflare-ca/ca-bundle.pem"
+  fi
+
+  # BuildKit builder with proxy networking; provisioned by cloudflare-ca.sh.
+  # OrbStack injects host CAs into containers but not Dockerfile RUN steps.
+  if [[ -f "$HOME/.docker/buildx/instances/cloudflare-ca" ]]; then
+    export BUILDX_BUILDER=cloudflare-ca
   fi
 fi
 

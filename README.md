@@ -36,7 +36,7 @@ mise run dot:opencode  # wire the OpenCode Console CLI (npx default) into Pi (in
 mise run dot:pi-roam   # install or upgrade Pi Roam's server and ensure it is running
 mise run dot:rex       # apply Rex app prefs (skip onboarding, Remote Control, theme, font, density)
 mise run dot:bat       # rebuild bat's syntax/theme cache after a bat upgrade
-mise run dot:ca        # sync Cloudflare Zero Trust CA, combined CA bundle, and Firefox roots
+mise run dot:ca        # sync Cloudflare Zero Trust CA, combined CA bundle, Firefox roots, and BuildKit proxy builder
 mise run dot:audit     # run gitleaks, shfmt, and shellcheck via hk
 mise run dot:hooks     # install hk pre-commit and pre-push hooks
 mise run dot:doctor    # check loaded mise configs and mise doctor
@@ -63,3 +63,12 @@ or sign in again. Jobs that can start concurrently with the login agent can
 prefix their command with `/bin/sh "$HOME/.dotfiles/scripts/launchd-ca.sh"`
 to load the same cached CA before Node starts. Run `mise run dot:ca` to refresh
 the cache and publish its path in the current session.
+
+`dot:ca` also provisions a `cloudflare-ca` Docker buildx builder using BuildKit
+proxy networking (`--proxy-network`). Shells export `BUILDX_BUILDER=cloudflare-ca`
+when that builder exists, so `docker build` and `docker compose build` trust
+Gateway's TLS inspection CA in `RUN` stages that use the Linux system trust store
+(apk, Go, curl, wget, and similar) without per-project Dockerfile changes.
+It is a docker-container builder (BuildKit v0.35.2) with default load enabled.
+To undo, remove the builder (`docker buildx rm cloudflare-ca`), switch back with
+`docker buildx use orbstack`, and unset `BUILDX_BUILDER` in existing shells.

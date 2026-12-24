@@ -16,6 +16,9 @@
 #
 #   5. Configures Firefox (and Firefox Developer Edition) to trust macOS enterprise roots
 #      via distribution/policies.json (Step 5).
+#   6. Provisions a BuildKit buildx builder with proxy networking (Step 6) so HTTP(S)
+#      requests from Dockerfile RUN stages trust Gateway's TLS inspection CA. OrbStack
+#      injects host CAs into running containers, not into build RUN stages.
 #
 # Usage:
 #   cloudflare-ca.sh [--install-keychain] [CERT_PATH]
@@ -140,6 +143,56 @@ for app in \
 		echo "cloudflare-ca: cannot write ${policy_file} (not writable by current user)" >&2
 	fi
 done
+
+# Step 6: Provision a BuildKit builder whose proxy network injects its CA into
+# Dockerfile RUN stages. OrbStack trusts host CAs in running containers (including
+# this builder container) but not in BuildKit build steps, so apk/go mod download
+# fail under Gateway TLS inspection without it.
+setup_docker_buildx() {
+	command -v docker >/dev/null 2>&1 || return 0
+	if ! docker info >/dev/null 2>&1; then
+		if command -v orb >/dev/null 2>&1; then
+			orb start >/dev/null 2>&1 || true
+		fi
+	fi
+	if ! docker info >/dev/null 2>&1; then
+		echo "cloudflare-ca: Docker is not running; start it and rerun 'mise run dot:ca' to configure CA-safe Docker builds" >&2
+		return 0
+	fi
+	if ! docker buildx version >/dev/null 2>&1; then
+		echo "cloudflare-ca: docker buildx unavailable; skipping BuildKit CA proxy builder" >&2
+		return 0
+	fi
+
+	# Do not let BUILDX_BUILDER from .zshenv interfere with inspect/create.
+	unset BUILDX_BUILDER
+
+	local builder="cloudflare-ca"
+	local image="moby/buildkit:v0.35.2"
+	local inspect=""
+	if inspect="$(docker buildx inspect "$builder" 2>/dev/null)"; then
+		if ! grep -q 'default-load="true"' <<<"$inspect" ||
+			! grep -q "image=\"$image\"" <<<"$inspect" ||
+			! grep -q -- '--proxy-network' <<<"$inspect"; then
+			docker buildx rm "$builder" >/dev/null
+		fi
+	fi
+	if ! docker buildx inspect "$builder" >/dev/null 2>&1; then
+		docker buildx create \
+			--name "$builder" \
+			--driver docker-container \
+			--driver-opt "image=$image" \
+			--driver-opt default-load=true \
+			--buildkitd-flags '--proxy-network' \
+			--bootstrap >/dev/null
+		echo "cloudflare-ca: created BuildKit builder '${builder}' (${image}, proxy network)"
+	else
+		docker buildx inspect --bootstrap "$builder" >/dev/null 2>&1 || true
+	fi
+	docker buildx use "$builder" >/dev/null
+}
+
+setup_docker_buildx
 
 # Publish immediately in the current launchd session after provisioning.
 /bin/sh "$(dirname "$0")/launchd-ca.sh"
