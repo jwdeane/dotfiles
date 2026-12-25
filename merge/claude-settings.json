@@ -2,6 +2,7 @@
   "syncClaudeAiSkills": false,
   "syncClaudeAiPlugins": false,
   "autoContinueAtUsageLimit": true,
+  "remoteControlAtStartup": true,
   "permissions": {
     "defaultMode": "bypassPermissions"
   },
