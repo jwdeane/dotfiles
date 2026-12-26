@@ -33,7 +33,7 @@ mise run dot:apply     # pull, deploy symlinks, templates, merges, and prune sta
 mise run dot:packages  # install Homebrew formulae, casks, tap casks, and mise tools
 mise run dot:skills    # restore public agent skills from ~/skills-lock.json
 mise run dot:opencode  # wire the OpenCode Console CLI (npx default) into Pi (interactive sign-in)
-mise run dot:pi-roam   # install or upgrade Pi Roam's server and ensure it is running
+mise run dot:pi-roam   # mighty only: upgrade Pi Roam and ensure it is running
 mise run dot:rex       # apply Rex app prefs (skip onboarding, Remote Control, theme, font, density)
 mise run dot:bat       # rebuild bat's syntax/theme cache after a bat upgrade
 mise run dot:ca        # sync Cloudflare Zero Trust CA, combined CA bundle, Firefox roots, and BuildKit proxy builder
@@ -48,12 +48,25 @@ Shell aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 
 - **Live symlinks & merges:** Files under `home/` and `packages/` are symlinked directly, so edits on either side update the repo. Runtime-mutated configs (`~/.claude/settings.json`, `~/.codex/config.toml`, `~/.config/amp/settings.json`, `~/.gemini/config/mcp_config.json`) use `merge = true` from `merge/` so local app state stays out of git.
 - **Shared packages:** One shared package list in `packages/` applies identically across Macs. Fast-moving standalone CLIs (`claude`, `codex`, `agy`, `amp`, `opencode`, `plannotator`, `pi-roam`, `mise`) use native installers.
-- **Pi Roam:** Bootstrap installs the server via its native installer when missing; `mise run dot:pi-roam` upgrades and starts it (the installer leaves Radius enrollment alone).
+- **Pi Roam:** Only mighty’s bootstrap installs and starts the server. On mighty, run `mise run mighty:pi-roam-boot` once as your regular user (requires sudo) to start the native supervisor at boot, before login. Check `pi-roam status` after reboot. On mair use the browser, not a second server. Roam’s provider sign-ins are separate from Pi CLI’s.
 - **Plannotator:** Bootstrap installs the CLI and shared skills; Pi/OpenCode use their extensions/plugins, Codex/Amp/Antigravity use merged hooks/MCP config, and `scripts/plannotator.sh` installs Amp's plugin.
 - **Supply-chain firewall:** [Socket Firewall Free](https://socket.dev/features/firewall) (`npm:sfw`) wraps `npm`, `pnpm`, `yarn`, `pip`, `uv`, and `cargo` via PATH wrappers in `~/.config/sfw/bin`.
 - **Private overlay:** `~/.dotfiles-private` (private skills, private `[user]` git config at `~/.config/git/local`, homelab SSH hosts, private tasks) is loaded via `~/.config/mise/conf.d/90-private*.toml` so `mise dot apply` deploys both repos together.
 - **Agent skills:** Custom skills live in `home/.agents/skills/` and are symlinked into `~/.agents/skills/` and `~/.claude/skills/`; public skills are tracked in [skills-lock.json](home/skills-lock.json) (`mise run dot:skills`).
 - **Checks:** `hk` runs `shfmt`, `shellcheck`, and `gitleaks` on commit and `gitleaks` on push; GitHub Actions runs the same checks on push and PRs.
+
+### Pi Roam over Tailscale
+
+Keep Pi Roam on loopback. Use tailnet-only Serve, never Funnel. Leave Radius remote access off. Create `svc:pi` (TCP 443) in Tailscale Services, then on mighty:
+
+```bash
+tailscale serve --service=svc:pi --https=443 http://127.0.0.1:8799
+tailscale serve status
+```
+
+Approve mighty under the service’s Hosts. Add the full DNS name from Serve to Roam’s **Public address** settings. From an authenticated browser use **Sign in another device** to pair mair. Bookmark the HTTPS origin, never a sign-in link. For initial access use `pi-roam` on mighty and open its one-time owner link privately on loopback.
+
+### macOS environment
 
 On macOS, the `com.dotfiles.cloudflare-ca` login agent publishes
 `NODE_EXTRA_CA_CERTS` for new jobs in the GUI user's launchd session.

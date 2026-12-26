@@ -75,7 +75,7 @@ exclude = [".DS_Store"]
 # only re-syncs the workspace config when a Console sign-in already exists; run
 # `mise run dot:opencode` for the interactive install and sign-in.
 [tasks.bootstrap]
-description = "Install self-updating standalone CLIs (OpenCode, Plannotator, Pi Roam), Pi extensions, fonts, CA bundle, and bat cache"
+description = "Install self-updating standalone CLIs (OpenCode, Plannotator), Pi extensions, fonts, CA bundle, and bat cache"
 run = '''
 ~/.dotfiles/scripts/cloudflare-ca.sh || echo "warning: cloudflare CA setup failed; run 'mise run dot:ca'"
 ~/.dotfiles/scripts/openmono-fonts.sh
@@ -86,7 +86,6 @@ if [ ! -x "$HOME/.opencode/bin/opencode" ]; then
 fi
 
 ~/.dotfiles/scripts/plannotator.sh
-~/.dotfiles/scripts/pi-roam.sh
 
 pi_bin="$(command -v pi || true)"
 if [ -z "$pi_bin" ] && [ -x "$HOME/.pi/agent/bin/pi" ]; then
@@ -198,13 +197,6 @@ if ! npx -y @opencode/console setup pi; then
     curl -fsSL https://raw.githubusercontent.com/anomalyco/opencode-console-cli/production/install | sh -s -- setup pi
   fi
 fi
-'''
-
-[tasks."dot:pi-roam"]
-description = "Install or upgrade Pi Roam's server and ensure it is running"
-run = '''
-~/.dotfiles/scripts/pi-roam.sh --upgrade
-"$HOME/.local/bin/pi-roam"
 '''
 
 [tasks."dot:skills"]

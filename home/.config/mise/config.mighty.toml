@@ -10,7 +10,19 @@
 # copies the binary to /usr/local/bin, so a `brew:tailscale` upgrade leaves the
 # daemon execing the stale copy until this converges them.
 [tasks.bootstrap]
-depends_post = ["mighty:tailscaled"]
+depends_post = ["mighty:tailscaled", "mighty:pi-roam"]
+
+[tasks."mighty:pi-roam"]
+description = "Ensure Pi Roam is installed and running on mighty"
+run = '~/.dotfiles/scripts/pi-roam.sh'
+
+[tasks."dot:pi-roam"]
+description = "Upgrade Pi Roam on mighty"
+run = '~/.dotfiles/scripts/pi-roam.sh --upgrade'
+
+[tasks."mighty:pi-roam-boot"]
+description = "Register Pi Roam at boot as the current user (requires sudo)"
+run = '~/.dotfiles/scripts/pi-roam.sh --boot'
 
 [tasks."mighty:tailscaled"]
 description = "Converge the tailscaled system daemon to the installed Tailscale formula (idempotent)"
