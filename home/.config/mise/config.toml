@@ -31,6 +31,8 @@ exclude = [".DS_Store"]
 "~/Library/LaunchAgents/com.dotfiles.cloudflare-ca.plist" = { source = "~/.dotfiles/templates/com.dotfiles.cloudflare-ca.plist", mode = "template" }
 "~/.agents/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
 "~/.claude/skills/be-delusional" = { source = "~/.dotfiles/home/.agents/skills/be-delusional", mode = "symlink" }
+"~/.agents/skills/design-system" = { source = "~/.dotfiles/home/.agents/skills/design-system", mode = "symlink" }
+"~/.claude/skills/design-system" = { source = "~/.dotfiles/home/.agents/skills/design-system", mode = "symlink" }
 "~/.agents/skills/nudge" = { source = "~/.dotfiles/home/.agents/skills/nudge", mode = "symlink" }
 "~/.claude/skills/nudge" = { source = "~/.dotfiles/home/.agents/skills/nudge", mode = "symlink" }
 "~/.commandcode/skills" = { source = "~/.agents/skills", mode = "symlink" }
