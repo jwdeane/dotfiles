@@ -33,7 +33,7 @@ mise run dot:apply     # pull, deploy symlinks, templates, merges, and prune sta
 mise run dot:packages  # install Homebrew formulae, casks, tap casks, and mise tools
 mise run dot:skills    # restore public agent skills from ~/skills-lock.json
 mise run dot:opencode  # wire the OpenCode Console CLI (npx default) into Pi (interactive sign-in)
-mise run dot:pi-roam   # mighty only: upgrade Pi Roam and ensure it is running
+mise run dot:pi-roam   # upgrade Pi Roam (server on mighty, desktop app on mair)
 mise run dot:rex       # apply Rex app prefs (skip onboarding, Remote Control, theme, font, density)
 mise run dot:bat       # rebuild bat's syntax/theme cache after a bat upgrade
 mise run dot:ca        # sync Cloudflare Zero Trust CA, combined CA bundle, Firefox roots, and BuildKit proxy builder
@@ -48,7 +48,7 @@ Shell aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 
 - **Live symlinks & merges:** Files under `home/` and `packages/` are symlinked directly, so edits on either side update the repo. Runtime-mutated configs (`~/.claude/settings.json`, `~/.codex/config.toml`, `~/.config/amp/settings.json`, `~/.gemini/config/mcp_config.json`) use `merge = true` from `merge/` so local app state stays out of git.
 - **Shared packages:** One shared package list in `packages/` applies identically across Macs. Fast-moving standalone CLIs (`claude`, `codex`, `agy`, `amp`, `opencode`, `plannotator`, `pi-roam`, `mise`) use native installers.
-- **Pi Roam:** Only mighty’s bootstrap installs and starts the server. On mighty, run `mise run mighty:pi-roam-boot` once as your regular user (requires sudo) to start the native supervisor at boot, before login. Check `pi-roam status` after reboot. On mair use the browser, not a second server. Roam’s provider sign-ins are separate from Pi CLI’s.
+- **Pi Roam:** Mighty’s bootstrap installs and starts the CLI server. On mighty, run `mise run mighty:pi-roam-boot` once as your regular user (requires sudo) to start the native supervisor at boot, before login. Check `pi-roam status` after reboot. Mair’s bootstrap installs the signed **Pi Roam** desktop app into `/Applications/Pi Roam.app` (falling back to `~/Applications` if `/Applications` is not writable); it bundles its own runtime and runs its own Pi on port 8799. Enable **Open at Login** in the app’s menu if you want it to start at login. Never create a localhost:8799 Rex forward on mair: it collides with mair’s own Pi and hits mighty’s Pi without a token (`Signed out`). Roam’s provider sign-ins are separate from Pi CLI’s.
 - **Plannotator:** Bootstrap installs the CLI and shared skills; Pi/OpenCode use their extensions/plugins, Codex/Amp/Antigravity use merged hooks/MCP config, and `scripts/plannotator.sh` installs Amp's plugin.
 - **Supply-chain firewall:** [Socket Firewall Free](https://socket.dev/features/firewall) (`npm:sfw`) wraps `npm`, `pnpm`, `yarn`, `pip`, `uv`, and `cargo` via PATH wrappers in `~/.config/sfw/bin`.
 - **Private overlay:** `~/.dotfiles-private` (private skills, private `[user]` git config at `~/.config/git/local`, homelab SSH hosts, private tasks) is loaded via `~/.config/mise/conf.d/90-private*.toml` so `mise dot apply` deploys both repos together.
@@ -64,7 +64,7 @@ tailscale serve --service=svc:pi --https=443 http://127.0.0.1:8799
 tailscale serve status
 ```
 
-Approve mighty under the service’s Hosts. Add the full DNS name from Serve to Roam’s **Public address** settings. From an authenticated browser use **Sign in another device** to pair mair. Bookmark the HTTPS origin, never a sign-in link. For initial access use `pi-roam` on mighty and open its one-time owner link privately on loopback.
+Approve mighty under the service’s Hosts. Add the full DNS name from Serve to Roam’s **Public address** settings. Bookmark the HTTPS origin, never a sign-in link. For initial access use `pi-roam` on mighty and open its one-time owner link privately on loopback. Mair runs its own desktop app and Pi (loopback-only by default); to publish it on the tailnet too, use a separate Tailscale Service name, never Funnel and never a Rex forward to mighty.
 
 ### macOS environment
 
