@@ -84,6 +84,13 @@ Omit this header from manual curl examples that supply `CF-Access-Client-Id` and
 
 Never test whether an Access app is exposed from a machine running Cloudflare WARP: WARP identity can act as an Access identity source (enabled per app / in device enrollment permissions), so unsigned requests without `X-Requested-With: XMLHttpRequest` (for example `HEAD` or browser navigation) can get signed in as the owner and return `200` with data. Conversely, `X-Requested-With: XMLHttpRequest` suppresses inline WARP-as-Auth (returning `401` even while WARP is connected), so a `401` with that header does not prove WARP-as-Auth is disabled. Probe from a machine with WARP off and no Access session (or check the Access policy/audit logs); signed-out probes should return `401`, not data.
 
+### Seamless Tailscale Sign-In (`botch.fyi` and Access Apps)
+
+- Never enable Tailscale Funnel on `tsidp` (`https://idp.monster-monster.ts.net`); keep `tsidp` strictly tailnet-only.
+- Default new `botch.fyi` (and personal Access-protected) web apps to the shared `Tailscale` Generic OIDC IdP (`0beb4aed-efb2-4602-86c7-fa5221d3a3bd`, backed by `gubbins/workers/tsidp-oidc` at `https://tsidp.botch.fyi` over private Workers VPC `01a2b5c8-b22e-7e53-bdca-c08290277cfd`) and reusable policy `Allow My Tailscale` (`9d8b8764-68a9-43ea-9fb4-444c83453318`, `730h`).
+- For zero-click sign-in on tailnet devices, set `allowed_idps = ["0beb4aed-efb2-4602-86c7-fa5221d3a3bd"]`, `auto_redirect_to_identity = true`, and `policies = [Allow My Tailscale (1), Allow My GitHub (2)]` (preserve any `non_identity` service-token policies after them). For off-tailnet fallback, include both IdPs with `auto_redirect_to_identity = false`.
+- App Workers verify the standard Cloudflare Access JWT (`https://jwdn.cloudflareaccess.com`, per-app `ACCESS_AUD`) with no per-app OIDC code; do not hardcode a GitHub email check (Tailscale sessions carry `jwdeane@github.idp.monster-monster.ts.net`). See `gubbins` D65 and `docs/runbooks/owner-live-change.md#tsidp-oidc-broker-for-cloudflare-access`.
+
 ## MCP Events
 
 When agents wait for approvals, CI results, or other external changes, consider [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension). Verify the target client and server support a common delivery mode (poll, push, or webhook). Keep a fallback for unsupported clients.
