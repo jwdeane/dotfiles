@@ -91,6 +91,11 @@ Never test whether an Access app is exposed from a machine running Cloudflare WA
 - For zero-click sign-in on tailnet devices, set `allowed_idps = ["0beb4aed-efb2-4602-86c7-fa5221d3a3bd"]`, `auto_redirect_to_identity = true`, and `policies = [Allow My Tailscale (1), Allow My GitHub (2)]` (preserve any `non_identity` service-token policies after them). For off-tailnet fallback, include both IdPs with `auto_redirect_to_identity = false`.
 - App Workers verify the standard Cloudflare Access JWT (`https://jwdn.cloudflareaccess.com`, per-app `ACCESS_AUD`) with no per-app OIDC code; do not hardcode a GitHub email check (Tailscale sessions carry `jwdeane@github.idp.monster-monster.ts.net`). See `gubbins` D65 and `docs/runbooks/owner-live-change.md#tsidp-oidc-broker-for-cloudflare-access`.
 
+## Cryptography & Post-Quantum Readiness
+
+- Never roll your own cryptography, JWT/JWS parsing, base64url token decoding, or custom JWKS caching. Use audited standard libraries (e.g. `jose` `createRemoteJWKSet` + `jwtVerify` in JS/TS Workers, platform/stdlib TLS and AEAD).
+- Prefer post-quantum (PQ) / hybrid algorithms where the protocol and peer support them (e.g. hybrid ML-KEM TLS, `ML-DSA` once issued by the IdP/CA). When an upstream issuer does not yet support PQ signatures (e.g. Cloudflare Access currently issues `RS256`-only JWKS), use a maintained library that tracks new `alg` values cleanly and document the upstream constraint explicitly rather than inventing a custom workaround.
+
 ## Codiff PR Walkthroughs
 
 - On private repos, publish a walkthrough to `https://codiff.botch.fyi` and post its `/w/<slug>` link on the PR (comment or body). Never post private walkthrough URLs on public repos.
