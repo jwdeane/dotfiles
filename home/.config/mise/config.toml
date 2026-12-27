@@ -150,6 +150,10 @@ run = "~/.dotfiles/scripts/bat-rebuild.sh"
 description = "Sync Cloudflare Zero Trust root CA, combined CA bundle, Firefox roots, and BuildKit proxy builder"
 run = "~/.dotfiles/scripts/cloudflare-ca.sh"
 
+[tasks."dot:superego"]
+description = "Reinstall Superego from the latest release (quit the app first; it also updates itself)"
+run = "~/.dotfiles/scripts/superego.sh --upgrade"
+
 [tasks."dot:rex"]
 description = "Apply Rex app preferences (skip onboarding, Remote Control, theme, font, density)"
 run = "~/.dotfiles/scripts/rex-defaults.sh"
