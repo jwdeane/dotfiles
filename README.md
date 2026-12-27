@@ -64,7 +64,43 @@ tailscale serve --service=svc:pi --https=443 http://127.0.0.1:8799
 tailscale serve status
 ```
 
-Approve mighty under the service’s Hosts. Add the full DNS name from Serve to Roam’s **Public address** settings. Bookmark the HTTPS origin, never a sign-in link. For initial access use `pi-roam` on mighty and open its one-time owner link privately on loopback. On mair, open the service’s HTTPS origin in Safari and choose **File → Add to Dock** for a standalone window. No Rex forward or Radius connection is needed.
+Approve mighty under the service’s Hosts. Add the full DNS name from Serve to Roam’s **Public address** settings. Bookmark only the service’s HTTPS origin. No Rex forward needed.
+
+Disable the Radius plugin on mighty (once per Pi). Verify the row says `off`; this is a Pi setting, not managed by `mise`.
+
+```bash
+pi-roam plugin off pi.radius
+pi-roam plugin list | grep -F pi.radius
+```
+
+#### Mair: install the Safari client
+
+1. Connect to Tailscale. Open the service’s HTTPS origin in Safari. **Signed out** means you reached Pi, not that Tailscale failed.
+2. Choose **File → Add to Dock**, name it **Pi Roam**. Keep `~/Applications/Pi Roam.app`. Don’t install the native Mac app: the version tested starts a separate local Pi and uses Radius for remote Pis.
+3. Sign in **inside the Dock app**. Pi uses a browser-specific token, not a cookie. A working Safari tab doesn’t sign in the web app.
+
+#### First sign-in or recovery after “Signed out”
+
+Get a fresh one-time link. Treat it like a password: never save it in bookmarks, shell history, chat or dotfiles.
+
+- **Already signed in elsewhere:** In Pi, choose **Your settings → Sign-ins and security → Sign in another device**. Copy the HTTPS link for the Tailscale service.
+- **No signed-in browser:** Run `pi-roam` in a private terminal on **mighty**, not mair. The owner link expires in 10 minutes; generating another invalidates it. Replace only the loopback origin (scheme, host and port) with the service’s HTTPS origin. Preserve everything starting at `/_pi-roam/`, including any fragment. This grants owner access.
+
+On **mair**, run this block first, then paste the link at the hidden prompt. Verify the hostname is your Tailscale service before pasting. Opening it in Safari instead consumes the link in the wrong browser.
+
+```bash
+(
+	printf 'Paste the one-time HTTPS link, then press Return: '
+	IFS= read -rs link
+	printf '\n'
+	case "$link" in
+	https://*/_pi-roam/sign-in/link/* | https://*/_pi-roam/sign-in/owner/*) open -a "$HOME/Applications/Pi Roam.app" "$link" ;;
+	*) echo 'Expected a Pi Roam sign-in link.' >&2 ;;
+	esac
+)
+```
+
+Confirm mighty’s existing sessions appear. Quit and reopen the Dock app to check persistence. If the link was used or expired, make a new one; don’t reinstall the server.
 
 ### macOS environment
 
