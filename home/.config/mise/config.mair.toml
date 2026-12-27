@@ -5,14 +5,3 @@
 # (see config.mighty.toml).
 [bootstrap.packages]
 "brew-cask:tailscale-app" = "latest"
-
-[tasks.bootstrap]
-depends_post = ["mair:pi-roam"]
-
-[tasks."mair:pi-roam"]
-description = "Install or verify the Pi Roam desktop app on mair"
-run = '~/.dotfiles/scripts/pi-roam.sh'
-
-[tasks."dot:pi-roam"]
-description = "Upgrade the Pi Roam desktop app on mair"
-run = '~/.dotfiles/scripts/pi-roam.sh --upgrade'
