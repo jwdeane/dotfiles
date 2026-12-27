@@ -47,6 +47,7 @@ exclude = [".DS_Store"]
 # (hooks, model prefs, Zed ssh_connections) strictly local and unmanaged.
 "~/.claude/settings.json/dotfiles" = { source = "~/.dotfiles/merge/claude-settings.json", merge = true }
 "~/.config/zed/settings.json/dotfiles" = { source = "~/.dotfiles/merge/zed-settings.json", merge = true, format = "jsonc" }
+"~/.codiff/codiff.jsonc/dotfiles" = { source = "~/.dotfiles/merge/codiff-settings.json", merge = true, format = "jsonc" }
 # OpenCode Console provider extension for Pi (enforces the extension path only);
 # sign-in credentials and model prefs stay local and unmanaged.
 "~/.pi/agent/settings.json/dotfiles" = { source = "~/.dotfiles/merge/pi-settings.json", merge = true }

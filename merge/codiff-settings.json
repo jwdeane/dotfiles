@@ -1,0 +1,13 @@
+{
+  "settings": {
+    "agentBackend": "claude",
+    "claudeModel": "sonnet",
+    "diffStyle": "split",
+    "renderMarkdownAs": "preview",
+    "showOutdated": false,
+    "showWhitespace": false,
+    "sidebarPosition": "left",
+    "theme": "system",
+    "wordWrap": false
+  }
+}
