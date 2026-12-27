@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Run one command with the read-only `lab` service account, so `op` and `fnox`
-# never raise a desktop prompt. The token is never printed, and only this
-# command and its children receive it.
+# Run one command with the `lab` service account (read/write on `lab` only), so
+# `op` and `fnox` never raise a desktop prompt. The token is never printed, and
+# only this command and its children receive it.
 set -euo pipefail
 
 token_file="${OP_LAB_ENV_FILE:-$HOME/.config/homelab/1password-service-account.env}"

@@ -113,7 +113,7 @@ Always use [`rich-input`](https://github.com/bramus/rich-input) (`<rich-input>`,
 Never raise a 1Password prompt: the owner is usually not at the screen, and the task stalls.
 
 - Agent shells set `commit.gpgsign=false` and `OP_BIOMETRIC_UNLOCK_ENABLED=false`. Don't override them or sign commits or tags.
-- `lab` vault secrets: `op-lab <command>` (read-only service account), for example `op-lab fnox exec -- terraform plan`. Never print the token.
+- `lab` vault secrets: `op-lab <command>` (`lab` read/write service account), for example `op-lab fnox exec -- terraform plan` or `op-lab op item create - --vault lab`. Never print the token.
 - SSH: use tailnet names, which need no key. LAN break-glass SSH is off in agent shells.
 - `root` vault: owner-only. Don't try or retry it. Finish everything else, then give the owner the exact command to run.
 
