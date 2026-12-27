@@ -91,6 +91,12 @@ Never test whether an Access app is exposed from a machine running Cloudflare WA
 - For zero-click sign-in on tailnet devices, set `allowed_idps = ["0beb4aed-efb2-4602-86c7-fa5221d3a3bd"]`, `auto_redirect_to_identity = true`, and `policies = [Allow My Tailscale (1), Allow My GitHub (2)]` (preserve any `non_identity` service-token policies after them). For off-tailnet fallback, include both IdPs with `auto_redirect_to_identity = false`.
 - App Workers verify the standard Cloudflare Access JWT (`https://jwdn.cloudflareaccess.com`, per-app `ACCESS_AUD`) with no per-app OIDC code; do not hardcode a GitHub email check (Tailscale sessions carry `jwdeane@github.idp.monster-monster.ts.net`). See `gubbins` D65 and `docs/runbooks/owner-live-change.md#tsidp-oidc-broker-for-cloudflare-access`.
 
+## Codiff PR Walkthroughs
+
+- On private repos, publish a walkthrough to `https://codiff.botch.fyi` and post its `/w/<slug>` link on the PR (comment or body). Never post private walkthrough URLs on public repos.
+- Publish unattended via `bin/share-codiff-access.mjs` from `jwdeane/codiff` (using the write-only `codiff-cli` Access service token from the `lab` vault via `op-lab`, or `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` env vars). It uses the stock desktop app resources without modifying `Codiff.app` and refuses interactive `cloudflared access login` in non-TTY runs.
+- Never publish private diffs to `codiff.dev`. Reads, `/shares`, comments, and deletes stay behind Cloudflare Access (`Allow My Tailscale` + `Allow My GitHub`); stored walkthroughs auto-expire after 90 days.
+
 ## MCP Events
 
 When agents wait for approvals, CI results, or other external changes, consider [MCP Events (SEP-3415)](https://modelcontextprotocol.io/seps/3415-events-extension). Verify the target client and server support a common delivery mode (poll, push, or webhook). Keep a fallback for unsupported clients.
