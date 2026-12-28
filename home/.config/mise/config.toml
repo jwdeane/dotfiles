@@ -76,7 +76,7 @@ exclude = [".DS_Store"]
 # only re-syncs the workspace config when a Console sign-in already exists; run
 # `mise run dot:opencode` for the interactive install and sign-in.
 [tasks.bootstrap]
-description = "Install self-updating standalone CLIs (OpenCode, Plannotator), Pi extensions, fonts, CA bundle, and bat cache"
+description = "Install self-updating standalone CLIs (OpenCode, Plannotator), Apollo design skills, Pi extensions, fonts, CA bundle, and bat cache"
 run = '''
 ~/.dotfiles/scripts/cloudflare-ca.sh || echo "warning: cloudflare CA setup failed; run 'mise run dot:ca'"
 ~/.dotfiles/scripts/openmono-fonts.sh
@@ -87,6 +87,7 @@ if [ ! -x "$HOME/.opencode/bin/opencode" ]; then
 fi
 
 ~/.dotfiles/scripts/plannotator.sh
+~/.dotfiles/scripts/design-skills.sh || echo "warning: Apollo design skills install failed; run 'mise run dot:design-skills'"
 
 pi_bin="$(command -v pi || true)"
 if [ -z "$pi_bin" ] && [ -x "$HOME/.pi/agent/bin/pi" ]; then
@@ -199,6 +200,10 @@ if ! npx -y @opencode/console setup pi; then
   fi
 fi
 '''
+
+[tasks."dot:design-skills"]
+description = "Install Apollo design, report, and mockup skills globally for every agent"
+run = "~/.dotfiles/scripts/design-skills.sh"
 
 [tasks."dot:skills"]
 description = "Restore public agent skills from ~/skills-lock.json"
