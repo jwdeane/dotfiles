@@ -5,19 +5,3 @@
 # (see config.mighty.toml).
 [bootstrap.packages]
 "brew-cask:tailscale-app" = "latest"
-
-[tasks.bootstrap]
-depends_post = ["mair:superego"]
-
-# mair's Superego app connects to mighty (the main runner) over ssh. The ssh
-# alias `mighty` comes from the private homelab config (Tailscale SSH, keyless).
-# Non-interactive ssh may lack ~/.local/bin on PATH, so name the CLI's full path.
-[tasks."mair:superego"]
-description = "Ensure Superego is installed on mair and reaches mighty over ssh"
-run = '''
-~/.dotfiles/scripts/superego.sh
-cli="$HOME/.local/bin/superego"
-if ! "$cli" machines --json | jq -e 'any(.[]; .label == "mighty" or .id == "mighty")' >/dev/null; then
-  "$cli" machines add mighty --name mighty --command '~/.local/bin/superego connect --start'
-fi
-'''

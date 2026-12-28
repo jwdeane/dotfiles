@@ -10,24 +10,11 @@
 # copies the binary to /usr/local/bin, so a `brew:tailscale` upgrade leaves the
 # daemon execing the stale copy until this converges them.
 [tasks.bootstrap]
-depends_post = ["mighty:tailscaled", "mighty:pi-roam", "mighty:superego"]
+depends_post = ["mighty:tailscaled", "mighty:pi-roam"]
 
 [tasks."mighty:pi-roam"]
 description = "Ensure Pi Roam is installed and running on mighty"
 run = '~/.dotfiles/scripts/pi-roam.sh'
-
-# Superego's main runner: mighty keeps its daemon alive as a login service so
-# mair's app (config.mair.toml) can reach it over ssh at any time.
-[tasks."mighty:superego"]
-description = "Ensure Superego is installed and its daemon runs as a login service on mighty"
-run = '''
-~/.dotfiles/scripts/superego.sh
-cli="$HOME/.local/bin/superego"
-if ! launchctl print "gui/$(id -u)/com.githubnext.superego.daemon" >/dev/null 2>&1; then
-  "$cli" daemon install
-fi
-"$cli" daemon status
-'''
 
 [tasks."dot:pi-roam"]
 description = "Upgrade Pi Roam on mighty"
