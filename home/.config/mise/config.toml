@@ -131,7 +131,9 @@ run = "git -C ~/.dotfiles pull --ff-only && mise dot apply --prune"
 description = "Apply declared Homebrew packages, casks, tap casks, and mise tools; prune unused tool versions and their shims"
 run = """
 mise bootstrap packages apply -y
-for cask in anomalyco/tap/hex nkzw-tech/tap/codiff; do
+brew tap ardia-browser/tap
+brew trust ardia-browser/tap >/dev/null
+for cask in anomalyco/tap/hex nkzw-tech/tap/codiff ardia-browser/tap/ardia; do
   brew list --cask "${cask##*/}" >/dev/null 2>&1 || brew install --cask "$cask"
 done
 brew upgrade --cask nkzw-tech/tap/codiff
