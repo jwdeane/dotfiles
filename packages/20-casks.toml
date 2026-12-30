@@ -19,6 +19,7 @@
 "brew-cask:font-geist-mono" = "latest"
 "brew-cask:font-hack-nerd-font" = "latest"
 "brew-cask:font-ioskeley-mono" = "latest"
+"brew-cask:font-ioskeley-mono-term-nerd-font" = "latest"
 "brew-cask:font-jetbrains-mono-nerd-font" = "latest"
 "brew-cask:font-monaspace" = "latest"
 "brew-cask:font-roboto-mono-nerd-font" = "latest"

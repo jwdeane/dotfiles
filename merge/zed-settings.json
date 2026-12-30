@@ -70,13 +70,13 @@
     "metrics": false
   },
   "show_whitespaces": "all",
-  "ui_font_family": "JetBrainsMono Nerd Font Mono",
+  "ui_font_family": "Ioskeley Mono",
   "ui_font_size": 13,
   "buffer_font_size": 13,
-  "buffer_font_family": "JetBrainsMono Nerd Font Mono",
+  "buffer_font_family": "Ioskeley Mono",
   "terminal": {
     "dock": "right",
-    "font_family": "OpenMono Nerd",
+    "font_family": "IoskeleyMonoTerm Nerd Font Mono",
     "font_size": 13
   },
   "theme": {
