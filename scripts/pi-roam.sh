@@ -61,17 +61,18 @@ rm -f "$tmp_cfg"
 trap - EXIT
 
 # Derive the node's MagicDNS name at runtime (keep private tailnet names out of
-# this public repo). Serve on dedicated port 8799 to isolate Pi Roam's origin
-# from ad-hoc apps on :443.
+# this public repo). Dedicate :443 exclusively to Pi Roam; keep ad-hoc
+# previews on high ports to preserve origin isolation.
 ts_dns=""
 public_host=""
 if command -v tailscale >/dev/null 2>&1; then
 	ts_dns=$(tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty | sub("\\.$"; "")' || true)
 fi
 if [[ -n "$ts_dns" ]]; then
-	public_host="${ts_dns}:8799"
-	if ! tailscale serve status --json 2>/dev/null | jq -e --arg key "$public_host" '.Web[$key].Handlers["/"].Proxy == "http://127.0.0.1:8799"' >/dev/null 2>&1; then
-		tailscale serve --bg --https=8799 http://127.0.0.1:8799
+	public_host="$ts_dns"
+	serve_key="${ts_dns}:443"
+	if ! tailscale serve status --json 2>/dev/null | jq -e --arg key "$serve_key" '.Web[$key].Handlers["/"].Proxy == "http://127.0.0.1:8799"' >/dev/null 2>&1; then
+		tailscale serve --bg --https=443 http://127.0.0.1:8799
 	fi
 fi
 
