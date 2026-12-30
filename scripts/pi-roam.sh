@@ -35,6 +35,7 @@ if [[ $(scutil --get LocalHostName) != mighty ]]; then
 fi
 
 pi_roam_bin="$HOME/.local/bin/pi-roam"
+pi_config="$HOME/.config/pi/server/default/pi.json"
 
 # The installer uses --yes so bootstrap never blocks on its menu or PATH prompt;
 # without a terminal (or with --yes) it installs or upgrades the server and leaves
@@ -43,9 +44,44 @@ if [[ "$upgrade" == 1 || ! -x "$pi_roam_bin" ]]; then
 	curl -fsSL https://pi.dev/roam/install.sh | sh -s -- --yes
 fi
 
+# Declaratively converge loopback binding, port, and Radius disabled state while
+# preserving any other user keys in pi.json.
+mkdir -p "$(dirname "$pi_config")"
+tmp_cfg=$(mktemp "${TMPDIR:-/tmp}/pi-config.XXXXXX")
+trap 'rm -f "$tmp_cfg"' EXIT
+if [[ -f "$pi_config" ]]; then
+	jq '.host = "127.0.0.1" | .port = 8799 | .plugins.off = ((.plugins.off // []) + ["pi.radius"] | unique)' "$pi_config" >"$tmp_cfg"
+else
+	jq -n '{host: "127.0.0.1", port: 8799, plugins: {off: ["pi.radius"]}}' >"$tmp_cfg"
+fi
+if [[ ! -f "$pi_config" ]] || ! cmp -s "$tmp_cfg" "$pi_config"; then
+	mv "$tmp_cfg" "$pi_config"
+fi
+rm -f "$tmp_cfg"
+trap - EXIT
+
+# Derive the node's MagicDNS name at runtime (keep private tailnet names out of
+# this public repo). Serve on dedicated port 8799 to isolate Pi Roam's origin
+# from ad-hoc apps on :443.
+ts_dns=""
+public_host=""
+if command -v tailscale >/dev/null 2>&1; then
+	ts_dns=$(tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty | sub("\\.$"; "")' || true)
+fi
+if [[ -n "$ts_dns" ]]; then
+	public_host="${ts_dns}:8799"
+	if ! tailscale serve status --json 2>/dev/null | jq -e --arg key "$public_host" '.Web[$key].Handlers["/"].Proxy == "http://127.0.0.1:8799"' >/dev/null 2>&1; then
+		tailscale serve --bg --https=8799 http://127.0.0.1:8799
+	fi
+fi
+
 # The native supervisor handles crashes. Don't mint a new owner link on every bootstrap.
 if ! "$pi_roam_bin" list --json | jq -e 'any(.pis[]; .name == "default" and .state == "running")' >/dev/null; then
-	"$pi_roam_bin" start >/dev/null
+	if [[ -n "$public_host" ]]; then
+		"$pi_roam_bin" start --public-host "$public_host" >/dev/null
+	else
+		"$pi_roam_bin" start >/dev/null
+	fi
 fi
 "$pi_roam_bin" status
 [[ $boot == 1 ]] || exit 0
@@ -66,6 +102,10 @@ plutil -insert EnvironmentVariables.PATH -string "$HOME/.local/bin:/opt/homebrew
 plutil -insert ProgramArguments -array "$plist"
 plutil -insert ProgramArguments.0 -string "$pi_roam_bin" "$plist"
 plutil -insert ProgramArguments.1 -string start "$plist"
+if [[ -n "$public_host" ]]; then
+	plutil -insert ProgramArguments.2 -string --public-host "$plist"
+	plutil -insert ProgramArguments.3 -string "$public_host" "$plist"
+fi
 plutil -insert RunAtLoad -bool YES "$plist"
 plutil -insert AbandonProcessGroup -bool YES "$plist"
 plutil -lint "$plist"

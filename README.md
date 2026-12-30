@@ -58,25 +58,27 @@ Shell aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 
 ### Pi Roam over Tailscale
 
-Keep Pi Roam on loopback. Use tailnet-only Serve, never Funnel. Leave Radius remote access off. Create `svc:pi` (TCP 443) in Tailscale Services, then on mighty:
+Keep Pi Roam on loopback (`127.0.0.1:8799`). Use tailnet-only node-level Serve on dedicated port `8799`—never Funnel, and not a Tailscale Service (`svc:*`), which requires a tagged host rather than a member-owned Mac. Port `8799` isolates Pi Roam’s origin-scoped sign-in storage from any ad-hoc apps served on `:443`. Leave Radius remote access off.
+
+`mise run mighty:pi-roam` declaratively converges `~/.config/pi/server/default/pi.json` (`host: "127.0.0.1"`, `port: 8799`, `plugins.off: ["pi.radius"]`) and the Serve route:
 
 ```bash
-tailscale serve --service=svc:pi --https=443 http://127.0.0.1:8799
+tailscale serve --bg --https=8799 http://127.0.0.1:8799
 tailscale serve status
 ```
 
-Approve mighty under the service’s Hosts. Add the full DNS name from Serve to Roam’s **Public address** settings. Bookmark only the service’s HTTPS origin. No Rex forward needed.
+Add the full `host:8799` DNS name from `tailscale serve status` to Roam’s **Public address** settings so invite links and host admission persist across restarts. Bookmark only that HTTPS origin (`https://<node>.<tailnet>.ts.net:8799`). No Rex forward needed.
 
-Disable the Radius plugin on mighty (once per Pi). Verify the row says `off`; this is a Pi setting, not managed by `mise`.
+Verify `pi.radius` is off and config is clean:
 
 ```bash
-pi-roam plugin off pi.radius
+pi-roam config check
 pi-roam plugin list | grep -F pi.radius
 ```
 
 #### Mair: install the Safari client
 
-1. Connect to Tailscale. Open the service’s HTTPS origin in Safari. **Signed out** means you reached Pi, not that Tailscale failed.
+1. Connect to Tailscale. Open the node’s `:8799` HTTPS origin in Safari. **Signed out** means you reached Pi, not that Tailscale failed.
 2. Choose **File → Add to Dock**, name it **Pi Roam**. Keep `~/Applications/Pi Roam.app`. Don’t install the native Mac app: the version tested starts a separate local Pi and uses Radius for remote Pis.
 3. Sign in **inside the Dock app**. Pi uses a browser-specific token, not a cookie. A working Safari tab doesn’t sign in the web app.
 
@@ -84,10 +86,10 @@ pi-roam plugin list | grep -F pi.radius
 
 Get a fresh one-time link. Treat it like a password: never save it in bookmarks, shell history, chat or dotfiles.
 
-- **Already signed in elsewhere:** In Pi, choose **Your settings → Sign-ins and security → Sign in another device**. Copy the HTTPS link for the Tailscale service.
-- **No signed-in browser:** Run `pi-roam` in a private terminal on **mighty**, not mair. The owner link expires in 10 minutes; generating another invalidates it. Replace only the loopback origin (scheme, host and port) with the service’s HTTPS origin. Preserve everything starting at `/_pi-roam/`, including any fragment. This grants owner access.
+- **Already signed in elsewhere:** In Pi, choose **Your settings → Sign-ins and security → Sign in another device**. Copy the `:8799` HTTPS link.
+- **No signed-in browser:** Run `pi-roam` in a private terminal on **mighty**, not mair. The owner link expires in 10 minutes; generating another invalidates it. Replace only the loopback origin (scheme, host and port) with the node’s `:8799` HTTPS origin. Preserve everything starting at `/_pi-roam/`, including any fragment. This grants owner access.
 
-On **mair**, run this block first, then paste the link at the hidden prompt. Verify the hostname is your Tailscale service before pasting. Opening it in Safari instead consumes the link in the wrong browser.
+On **mair**, run this block first, then paste the link at the hidden prompt. Verify the hostname and `:8799` port match your node before pasting. Opening it in Safari instead consumes the link in the wrong browser.
 
 ```bash
 (
