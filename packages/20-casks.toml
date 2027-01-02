@@ -11,5 +11,6 @@
 "brew-cask:cloudflare-warp" = "latest"
 "brew-cask:font-ioskeley-mono" = "latest"
 "brew-cask:font-ioskeley-mono-term-nerd-font" = "latest"
+"brew-cask:font-maple-mono-nf" = "latest"
 "brew-cask:ghostty" = "latest"
 "brew-cask:orbstack" = "latest"
