@@ -37,6 +37,7 @@ mise run dot:opencode  # wire the OpenCode Console CLI (npx default) into Pi (in
 mise run dot:pi-roam   # upgrade Pi Roam (mighty only)
 mise run mighty:orbstack  # cap OrbStack VM memory on mighty to 6 GiB
 mise run mighty:watchdog  # register 5-minute orphan/runaway watchdog on mighty
+mise run mighty:login-items  # ensure ChatGPT, Gemini, Antigravity, and Claude start at login on mighty
 mise run dot:rex       # apply Rex app prefs (skip onboarding, Remote Control, theme, font, density)
 mise run dot:bat       # rebuild bat's syntax/theme cache after a bat upgrade
 mise run dot:ca        # sync Cloudflare Zero Trust CA, combined CA bundle, Firefox roots, and BuildKit proxy builder

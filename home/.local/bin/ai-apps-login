@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+
+# Launch core AI desktop apps in the background at GUI login (idempotent).
+for app in \
+	"/Applications/ChatGPT.app" \
+	"/Applications/Gemini.app" \
+	"/Applications/Antigravity.app" \
+	"/Applications/Claude.app"; do
+	if [[ -d "$app" ]]; then
+		/usr/bin/open -g -a "$app" || true
+	fi
+done

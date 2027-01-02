@@ -7,13 +7,28 @@
 "brew:tailscale" = "latest"
 
 [dotfiles]
+"~/Library/LaunchAgents/com.dotfiles.ai-apps-login.plist" = { source = "~/.dotfiles/templates/com.dotfiles.ai-apps-login.plist", mode = "template" }
 "~/Library/LaunchAgents/com.dotfiles.service-watchdog.plist" = { source = "~/.dotfiles/templates/com.dotfiles.service-watchdog.plist", mode = "template" }
 
 # Keep the system daemon on the formula's version: `tailscaled install-system-daemon`
 # copies the binary to /usr/local/bin, so a `brew:tailscale` upgrade leaves the
 # daemon execing the stale copy until this converges them.
 [tasks.bootstrap]
-depends_post = ["mighty:tailscaled", "mighty:pi-roam", "mighty:orbstack", "mighty:watchdog"]
+depends_post = ["mighty:tailscaled", "mighty:pi-roam", "mighty:orbstack", "mighty:watchdog", "mighty:login-items"]
+
+[tasks."mighty:login-items"]
+description = "Register LaunchAgent to start ChatGPT, Gemini, Antigravity, and Claude at GUI login on mighty"
+run = '''
+plist="$HOME/Library/LaunchAgents/com.dotfiles.ai-apps-login.plist"
+if [ ! -f "$plist" ]; then
+  echo "missing $plist; run 'mise dot apply' first" >&2
+  exit 1
+fi
+launchctl bootout "gui/$(id -u)" "$plist" >/dev/null 2>&1 || true
+launchctl bootstrap "gui/$(id -u)" "$plist"
+launchctl print "gui/$(id -u)/com.dotfiles.ai-apps-login" >/dev/null
+echo "ai-apps-login LaunchAgent loaded"
+'''
 
 [tasks."mighty:watchdog"]
 description = "Register the 5-minute orphan and runaway service watchdog LaunchAgent on mighty"
