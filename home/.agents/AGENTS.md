@@ -17,6 +17,13 @@
 - Close cheap, checkable open questions with read-only inspection rather than leaving them as "untested" or "unknown".
 - For checks that mutate live state (e.g. toggling a service flag on a host), ask before running unless explicitly authorized; when running a live probe, revert state cleanly afterward and report observed output.
 
+## CI integrity (all repositories)
+
+- Failed CI is unacceptable. Every change must leave the authoritative CI checks for the exact proposed commit green before it is merged, deployed, or reported as complete. Treat a red, cancelled, timed-out, or unresolved required check as a blocker, not an acceptable outcome. Check the live job results and logs; a previous green commit or a local pass is not evidence for the current head.
+- Own failures until resolved: investigate the cause, fix the underlying problem, verify locally, then re-run the affected authoritative checks on the exact head. If a genuine infrastructure or access blocker prevents resolution, report the precise failure and blocker; leave the change unmerged and undeployed.
+- Never hide, suppress, skip, weaken, or repeatedly retry a failure just to obtain a green badge. Preserve required coverage and deadlines; distinguish expected, documented skips from genuinely missing or failed checks. A failed experimental/shadow job must be investigated and resolved or explicitly retired with its failure and rationale recorded; it cannot replace the authoritative gate.
+- Prefer a small, fast local preflight and independent authoritative verification of the immutable commit. Remove redundant work only after proving equivalent coverage, trust, and exact-commit identity; never trade correctness for speed.
+
 ## Git Worktrees
 
 Prefer `git twig new` over `git worktree add` for isolated checkouts. Twig creates ordinary linked worktrees using copy-on-write where supported and falls back to Git otherwise. If mise isn't active, use `mise x -- git twig …`.
