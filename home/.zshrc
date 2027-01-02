@@ -122,9 +122,25 @@ fi
 
 #--uv
 if command -v uv >/dev/null 2>&1; then
-  # Bypass the sfw PATH wrapper while generating completions.
-  eval "$(SFW_BYPASS=1 command uv generate-shell-completion zsh)"
-  eval "$(SFW_BYPASS=1 command uvx --generate-shell-completion zsh)"
+  _uv_cache_dir="$HOME/.cache/zsh"
+  _uv_bin="$(whence -p uv)"
+  _uv_comp="$_uv_cache_dir/_uv.zsh"
+  if [[ ! -s "$_uv_comp" || "$_uv_bin" -nt "$_uv_comp" ]]; then
+    command mkdir -p "$_uv_cache_dir"
+    SFW_BYPASS=1 command uv generate-shell-completion zsh >"$_uv_comp"
+  fi
+  source "$_uv_comp"
+  if command -v uvx >/dev/null 2>&1; then
+    _uvx_bin="$(whence -p uvx)"
+    _uvx_comp="$_uv_cache_dir/_uvx.zsh"
+    if [[ ! -s "$_uvx_comp" || "$_uvx_bin" -nt "$_uvx_comp" ]]; then
+      command mkdir -p "$_uv_cache_dir"
+      SFW_BYPASS=1 command uvx --generate-shell-completion zsh >"$_uvx_comp"
+    fi
+    source "$_uvx_comp"
+    unset _uvx_bin _uvx_comp
+  fi
+  unset _uv_cache_dir _uv_bin _uv_comp
 fi
 
 # Reset leaked terminal input modes at every prompt.

@@ -35,9 +35,14 @@ mise run dot:skills    # restore public agent skills from ~/skills-lock.json
 mise run dot:design-skills  # install Apollo design, report, and mockup skills globally
 mise run dot:opencode  # wire the OpenCode Console CLI (npx default) into Pi (interactive sign-in)
 mise run dot:pi-roam   # upgrade Pi Roam (mighty only)
+mise run mighty:orbstack  # cap OrbStack VM memory on mighty to 6 GiB
+mise run mighty:watchdog  # register 5-minute orphan/runaway watchdog on mighty
 mise run dot:rex       # apply Rex app prefs (skip onboarding, Remote Control, theme, font, density)
 mise run dot:bat       # rebuild bat's syntax/theme cache after a bat upgrade
 mise run dot:ca        # sync Cloudflare Zero Trust CA, combined CA bundle, Firefox roots, and BuildKit proxy builder
+mise run dot:health    # show live disk, swap, orphan, and runaway service health summary
+mise run dot:reap      # reap orphaned headless browsers and stale dev servers (supports --dry-run)
+mise run dot:clean     # prune unused mise tool versions, package caches, brew downloads, and unused Docker state
 mise run dot:audit     # run gitleaks, shfmt, and shellcheck via hk
 mise run dot:hooks     # install hk pre-commit and pre-push hooks
 mise run dot:doctor    # check loaded mise configs and mise doctor
@@ -48,7 +53,7 @@ Shell aliases: `dcd` (`cd ~/.dotfiles`), `ds`, `da`, `dd`.
 ## How It Works
 
 - **Live symlinks & merges:** Files under `home/` and `packages/` are symlinked directly, so edits on either side update the repo. Runtime-mutated configs (`~/.claude/settings.json`, `~/.codex/config.toml`, `~/.config/amp/settings.json`, `~/.gemini/config/mcp_config.json`) use `merge = true` from `merge/` so local app state stays out of git.
-- **Shared packages:** One shared package list in `packages/` applies identically across Macs. Fast-moving standalone CLIs (`claude`, `codex`, `agy`, `amp`, `opencode`, `plannotator`, `pi-roam`, `mise`) use native installers.
+- **Shared core packages & host splits:** Core dev packages in `packages/` apply across all Macs. Desktop/GUI-only casks and extra fonts live in `home/.config/mise/config.mair.toml` so `mighty` stays lean for rapid development (alongside Tailscale: app on `mair`, `tailscaled` daemon on `mighty`). Fast-moving standalone CLIs (`claude`, `codex`, `agy`, `amp`, `opencode`, `plannotator`, `pi-roam`, `mise`) use native installers.
 - **Pi Roam:** Mighty’s bootstrap installs and starts the CLI server. On mighty, run `mise run mighty:pi-roam-boot` once as your regular user (requires sudo) to start the native supervisor at boot, before login. Check `pi-roam status` after reboot. Mair uses the web client only; bootstrap installs no Pi server or desktop app. Roam’s provider sign-ins are separate from Pi CLI’s.
 - **Plannotator:** Bootstrap installs the CLI and shared skills; Pi/OpenCode use their extensions/plugins, Codex/Amp/Antigravity use merged hooks/MCP config, and `scripts/plannotator.sh` installs Amp's plugin.
 - **Supply-chain firewall:** [Socket Firewall Free](https://socket.dev/features/firewall) (`npm:sfw`) wraps `npm`, `pnpm`, `yarn`, `pip`, `uv`, and `cargo` via PATH wrappers in `~/.config/sfw/bin`.

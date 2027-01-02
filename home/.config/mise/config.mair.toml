@@ -1,7 +1,34 @@
 # Host overlay for `mair` (loaded when MISE_ENV=mair; see ~/.zshenv auto-detect).
 
-# Host package exception: mair runs the Tailscale standalone app (macsys network
-# extension, per-user GUI); mighty runs the tailscaled system daemon instead
-# (see config.mighty.toml).
+# Desktop/GUI-only casks and extra fonts live here rather than packages/20-casks.toml
+# so `mighty` stays lean for rapid development. Tailscale also differs per host:
+# mair runs the standalone app (macsys network extension, per-user GUI); mighty runs
+# the tailscaled system daemon instead (see config.mighty.toml).
 [bootstrap.packages]
+"brew-cask:alfred" = "latest"
+"brew-cask:brave-browser" = "latest"
+"brew-cask:daisydisk" = "latest"
+"brew-cask:discord" = "latest"
+"brew-cask:etcher" = "latest"
+"brew-cask:figma" = "latest"
+"brew-cask:firefox@developer-edition" = "latest"
+"brew-cask:font-dejavu-sans-mono-nerd-font" = "latest"
+"brew-cask:font-departure-mono" = "latest"
+"brew-cask:font-geist-mono" = "latest"
+"brew-cask:font-hack-nerd-font" = "latest"
+"brew-cask:font-jetbrains-mono-nerd-font" = "latest"
+"brew-cask:font-monaspace" = "latest"
+"brew-cask:font-roboto-mono-nerd-font" = "latest"
+"brew-cask:font-space-grotesk" = "latest"
+"brew-cask:hammerspoon" = "latest"
+"brew-cask:iina" = "latest"
+"brew-cask:jordanbaird-ice" = "latest"
+"brew-cask:karabiner-elements" = "latest"
+"brew-cask:monodraw" = "latest"
+"brew-cask:obsidian" = "latest"
+"brew-cask:rectangle" = "latest"
 "brew-cask:tailscale-app" = "latest"
+"brew-cask:tinycast" = "latest"
+"brew-cask:utm" = "latest"
+"brew-cask:whatsapp" = "latest"
+"brew-cask:zed" = "latest"

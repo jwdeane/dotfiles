@@ -1,0 +1,307 @@
+#!/bin/bash
+set -euo pipefail
+
+# Reap orphaned headless browsers and stale ephemeral dev servers, and warn on
+# runaway memory/disk/log/LaunchAgent health issues without blindly killing active apps.
+
+mode="reap"
+case "${1:-}" in
+"") ;;
+--dry-run) mode="dry-run" ;;
+--status) mode="status" ;;
+*)
+	echo "usage: service-watchdog [--dry-run|--status]" >&2
+	exit 64
+	;;
+esac
+
+uid=$(/usr/bin/id -u)
+log_dir="$HOME/Library/Logs"
+log_file="$log_dir/service-watchdog.log"
+state_dir="$HOME/.local/state/service-watchdog"
+status_file="$state_dir/status.txt"
+max_log_bytes=524288
+headless_min_age=1800
+devserver_min_age=86400
+min_free_gib=30
+max_swap_mib=4096
+max_rss_mib=4096
+max_log_file_mb=50
+
+mkdir -p "$log_dir" "$state_dir"
+
+rotate_log() {
+	if [[ -f "$log_file" ]]; then
+		local size
+		size=$(/usr/bin/stat -f%z "$log_file" 2>/dev/null || echo 0)
+		if ((size > max_log_bytes)); then
+			local tmp
+			tmp=$(/usr/bin/mktemp "$state_dir/log.XXXXXX")
+			/usr/bin/tail -n 500 "$log_file" >"$tmp"
+			/bin/mv "$tmp" "$log_file"
+		fi
+	fi
+}
+
+log_msg() {
+	local level="$1"
+	shift
+	local ts
+	ts=$(/bin/date -u +"%Y-%m-%dT%H:%M:%SZ")
+	if [[ "$mode" != "status" ]]; then
+		printf '%s [%s] %s\n' "$ts" "$level" "$*" >>"$log_file"
+		if [[ "$level" == "WARN" || "$level" == "REAP" ]]; then
+			/usr/bin/logger -t service-watchdog "[$level] $*"
+		fi
+	fi
+}
+
+parse_etime_seconds() {
+	local age="$1"
+	local days=0
+	if [[ "$age" == *-* ]]; then
+		days="${age%%-*}"
+		age="${age#*-}"
+	fi
+	local IFS=':'
+	local -a parts
+	read -r -a parts <<<"$age"
+	local n="${#parts[@]}"
+	local seconds=$((10#$days * 86400))
+	local i val
+	for ((i = 0; i < n; i++)); do
+		val="${parts[$i]}"
+		seconds=$((seconds + 10#$val * (60 ** (n - 1 - i))))
+	done
+	printf '%s\n' "$seconds"
+}
+
+is_protected_cmd() {
+	local cmd="$1"
+	case "$cmd" in
+	*pi-roam* | *Rex* | *plannotator* | *tailscaled* | *OrbStack* | *CloudflareWARP* | *1Password* | *bach-property-watch* | *service-watchdog*)
+		return 0
+		;;
+	esac
+	return 1
+}
+
+match_orphan_reason() {
+	local ppid="$1"
+	local tty="$2"
+	local age_sec="$3"
+	local cmd="$4"
+
+	if ((ppid != 1)); then
+		return 1
+	fi
+	if is_protected_cmd "$cmd"; then
+		return 1
+	fi
+
+	case "$cmd" in
+	*chrome-headless-shell* | *headless_shell* | *ms-playwright*)
+		if ((age_sec >= headless_min_age)); then
+			printf 'orphaned-headless-browser'
+			return 0
+		fi
+		;;
+	esac
+
+	if [[ "$tty" == "??" || "$tty" == "?" ]] && ((age_sec >= devserver_min_age)); then
+		case "$cmd" in
+		*"workerd serve"* | *cf-wrangler.js* | *"/bin/cf dev"* | *vite/bin/vite.js* | */tmp/apollo.* | *"mock-cf "* | *"caddy run --config /var/folders/"* | *"caddy run --config /tmp/"*)
+			printf 'orphaned-dev-server'
+			return 0
+			;;
+		esac
+	fi
+	return 1
+}
+
+extract_profile_dir() {
+	local cmd="$1"
+	local dir=""
+	if [[ "$cmd" =~ --user-data-dir=([^[:space:]]+) ]]; then
+		dir="${BASH_REMATCH[1]}"
+		case "$dir" in
+		*..* | "") return 1 ;;
+		/var/folders/* | /tmp/*)
+			printf '%s' "$dir"
+			return 0
+			;;
+		esac
+	fi
+	return 1
+}
+
+kill_tree() {
+	local root_pid="$1"
+	local expected_cmd="$2"
+	local current owner cmd
+	current=$(/bin/ps -p "$root_pid" -o uid=,command= 2>/dev/null) || return 0
+	owner=$(/usr/bin/awk '{print $1}' <<<"$current")
+	cmd=$(/usr/bin/sed 's/^[[:space:]]*[0-9][0-9]*[[:space:]]*//' <<<"$current")
+	if [[ "$owner" != "$uid" || "$cmd" != "$expected_cmd" ]]; then
+		return 0
+	fi
+
+	local children=()
+	local cpid
+	while IFS= read -r cpid; do
+		[[ -n "$cpid" ]] && children+=("$cpid")
+	done < <(/bin/ps -U "$uid" -o pid=,ppid= | /usr/bin/awk -v p="$root_pid" '$2 == p {print $1}')
+
+	if ((${#children[@]} > 0)); then
+		kill -TERM "${children[@]}" 2>/dev/null || true
+	fi
+	kill -TERM "$root_pid" 2>/dev/null || true
+	/bin/sleep 2
+
+	if ((${#children[@]} > 0)); then
+		for cpid in "${children[@]}"; do
+			if kill -0 "$cpid" 2>/dev/null; then
+				kill -KILL "$cpid" 2>/dev/null || true
+			fi
+		done
+	fi
+	if kill -0 "$root_pid" 2>/dev/null; then
+		kill -KILL "$root_pid" 2>/dev/null || true
+	fi
+}
+
+cleanup_profile_dir() {
+	local profile_dir="$1"
+	[[ -d "$profile_dir" && ! -L "$profile_dir" ]] || return 0
+	# Validate strictly under macOS temp roots before invoking python cleanup.
+	/usr/bin/python3 - "$profile_dir" <<'PY'
+import os, shutil, sys
+target = os.path.realpath(sys.argv[1])
+allowed_prefixes = (os.path.realpath("/var/folders") + os.sep, os.path.realpath("/tmp") + os.sep)
+if not target.startswith(allowed_prefixes):
+    sys.exit(0)
+if os.path.isdir(target) and not os.path.islink(target):
+    shutil.rmtree(target, ignore_errors=True)
+PY
+}
+
+rotate_log
+
+reaped_count=0
+orphan_count=0
+warn_count=0
+warnings=()
+orphan_lines=()
+
+ps_rows=$(/bin/ps -U "$uid" -o pid=,ppid=,etime=,rss=,tty=,command=)
+
+while IFS= read -r row; do
+	[[ -z "$row" ]] && continue
+	read -r pid ppid etime rss_kb tty cmd <<<"$row"
+	[[ "$pid" =~ ^[0-9]+$ && "$ppid" =~ ^[0-9]+$ && "$rss_kb" =~ ^[0-9]+$ ]] || continue
+
+	age_sec=$(parse_etime_seconds "$etime")
+	rss_mib=$((rss_kb / 1024))
+
+	if ((rss_mib > max_rss_mib)); then
+		case "$cmd" in
+		*"OrbStack Helper"*) ;;
+		*)
+			warnings+=("high-rss pid=$pid rss=${rss_mib}MiB cmd=${cmd:0:120}")
+			warn_count=$((warn_count + 1))
+			;;
+		esac
+	fi
+
+	reason=""
+	if reason=$(match_orphan_reason "$ppid" "$tty" "$age_sec" "$cmd"); then
+		orphan_count=$((orphan_count + 1))
+		orphan_lines+=("$reason pid=$pid age=${age_sec}s rss=${rss_mib}MiB cmd=${cmd:0:120}")
+		if [[ "$mode" == "reap" ]]; then
+			kill_tree "$pid" "$cmd"
+			reaped_count=$((reaped_count + 1))
+			log_msg "REAP" "$reason pid=$pid age=${age_sec}s rss=${rss_mib}MiB cmd=${cmd:0:160}"
+			if [[ "$reason" == "orphaned-headless-browser" ]]; then
+				if profile_dir=$(extract_profile_dir "$cmd"); then
+					cleanup_profile_dir "$profile_dir"
+					log_msg "REAP" "removed leaked profile dir $profile_dir"
+				fi
+			fi
+		elif [[ "$mode" == "dry-run" ]]; then
+			log_msg "INFO" "dry-run would reap $reason pid=$pid age=${age_sec}s rss=${rss_mib}MiB cmd=${cmd:0:160}"
+		fi
+	fi
+done <<<"$ps_rows"
+
+free_kb=$(/bin/df -k /System/Volumes/Data | /usr/bin/awk 'NR==2 {print $4}')
+free_gib=0
+if [[ "$free_kb" =~ ^[0-9]+$ ]]; then
+	free_gib=$((free_kb / 1024 / 1024))
+	if ((free_gib < min_free_gib)); then
+		warnings+=("low-disk /System/Volumes/Data free=${free_gib}GiB (<${min_free_gib}GiB)")
+		warn_count=$((warn_count + 1))
+	fi
+fi
+
+swap_raw=$(/usr/sbin/sysctl -n vm.swapusage 2>/dev/null || echo "")
+swap_mib=0
+if [[ "$swap_raw" =~ used[[:space:]]*=[[:space:]]*([0-9]+)\.?[0-9]*M ]]; then
+	swap_mib="${BASH_REMATCH[1]}"
+	if ((swap_mib >= max_swap_mib)); then
+		warnings+=("high-swap used=${swap_mib}MiB (>=${max_swap_mib}MiB)")
+		warn_count=$((warn_count + 1))
+	fi
+fi
+
+while IFS=$'\t' read -r _ exit_code label; do
+	[[ -z "${label:-}" ]] && continue
+	[[ "$label" == "Label" ]] && continue
+	[[ "$label" == com.apple.* ]] && continue
+	if [[ "$exit_code" != "0" && "$exit_code" != "-" ]]; then
+		warnings+=("launchagent-exit label=$label code=$exit_code")
+		warn_count=$((warn_count + 1))
+	fi
+done < <(/bin/launchctl list 2>/dev/null || true)
+
+while IFS= read -r large_log; do
+	[[ -z "$large_log" ]] && continue
+	log_size_mb=$(/usr/bin/du -m "$large_log" 2>/dev/null | /usr/bin/awk '{print $1}')
+	warnings+=("large-log path=$large_log size=${log_size_mb:-?}MiB")
+	warn_count=$((warn_count + 1))
+done < <(/usr/bin/find "$log_dir" -maxdepth 2 -type f -size "+${max_log_file_mb}M" 2>/dev/null || true)
+
+now_ts=$(/bin/date -u +"%Y-%m-%dT%H:%M:%SZ")
+summary=$(
+	printf 'timestamp=%s\n' "$now_ts"
+	printf 'mode=%s\n' "$mode"
+	printf 'disk_free_gib=%s\n' "$free_gib"
+	printf 'swap_used_mib=%s\n' "$swap_mib"
+	printf 'orphans_found=%s\n' "$orphan_count"
+	printf 'reaped=%s\n' "$reaped_count"
+	printf 'warnings=%s\n' "$warn_count"
+	if ((${#orphan_lines[@]} > 0)); then
+		for line in "${orphan_lines[@]}"; do
+			printf 'orphan: %s\n' "$line"
+		done
+	fi
+	if ((${#warnings[@]} > 0)); then
+		for line in "${warnings[@]}"; do
+			printf 'warn: %s\n' "$line"
+		done
+	fi
+)
+
+if [[ "$mode" != "status" ]]; then
+	tmp_status=$(/usr/bin/mktemp "$state_dir/status.XXXXXX")
+	printf '%s\n' "$summary" >"$tmp_status"
+	/bin/mv "$tmp_status" "$status_file"
+	if ((${#warnings[@]} > 0)); then
+		for line in "${warnings[@]}"; do
+			log_msg "WARN" "$line"
+		done
+	fi
+fi
+
+if [[ "$mode" == "status" || "$mode" == "dry-run" ]]; then
+	printf '%s\n' "$summary"
+fi

@@ -225,6 +225,41 @@ run = "cd ~/.dotfiles && hk check"
 description = "Install hk pre-commit and pre-push git hooks"
 run = "cd ~/.dotfiles && hk install"
 
+[tasks."dot:clean"]
+description = "Prune unused mise tool versions, package caches, Homebrew downloads, and unused Docker state"
+run = '''
+if command -v mise >/dev/null 2>&1; then
+  mise prune --tools -y
+  mise reshim
+fi
+if command -v brew >/dev/null 2>&1; then
+  brew autoremove
+  brew cleanup --prune=7
+fi
+if command -v pnpm >/dev/null 2>&1; then
+  pnpm store prune
+fi
+if command -v uv >/dev/null 2>&1; then
+  uv cache prune
+fi
+if command -v go >/dev/null 2>&1; then
+  go clean -cache
+fi
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  docker container prune -f
+  docker image prune -f
+  docker builder prune -f
+fi
+'''
+
+[tasks."dot:health"]
+description = "Show live health summary, orphan scan, and runaway warnings from service-watchdog"
+run = '"$HOME/.local/bin/service-watchdog" --status'
+
+[tasks."dot:reap"]
+description = "Run service-watchdog to reap orphaned headless browsers and stale dev servers"
+run = '"$HOME/.local/bin/service-watchdog"'
+
 [tasks."dot:doctor"]
 description = "Validate mise config, loaded fragments, and repo health"
 run = """

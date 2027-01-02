@@ -2,7 +2,6 @@
 # See `packages/20-casks.toml` for GUI casks & fonts, `packages/30-tools.toml` for runtimes/CLIs.
 
 [bootstrap.brew.taps]
-"bjarneo/cliamp" = "https://github.com/bjarneo/homebrew-cliamp.git"
 "cloudflare/cloudflare" = "https://github.com/cloudflare/homebrew-cloudflare.git"
 "jacobbednarz/tap" = "https://github.com/jacobbednarz/homebrew-tap.git"
 "mike-engel/jwt-cli" = "https://github.com/mike-engel/jwt-cli.git"
@@ -16,7 +15,6 @@
 "brew:antidote" = "latest"
 "brew:awscli" = "latest"
 "brew:bat" = "latest"
-"brew:bjarneo/cliamp/cliamp" = "latest"
 "brew:cf-terraforming" = "latest"
 "brew:cf-vault" = "latest"
 "brew:cloudflared" = "latest"
@@ -30,7 +28,6 @@
 "brew:eza" = "latest"
 "brew:fd" = "latest"
 "brew:ffmpeg" = "latest"
-"brew:figlet" = "latest"
 "brew:flyctl" = "latest"
 "brew:fzf" = "latest"
 "brew:gemini-cli" = "latest"
@@ -48,7 +45,6 @@
 "brew:just" = "latest"
 "brew:jwt-cli" = "latest"
 "brew:lazygit" = "latest"
-"brew:lima" = "latest"
 "brew:mas" = "latest"
 "brew:mkcert" = "latest"
 "brew:neovim" = "latest"
@@ -58,11 +54,9 @@
 "brew:sd" = "latest"
 "brew:shellcheck" = "latest"
 "brew:shfmt" = "latest"
-"brew:slides" = "latest"
 "brew:starship" = "latest"
 "brew:steipete/tap/sag" = "latest"
 "brew:stylua" = "latest"
-"brew:telnet" = "latest"
 "brew:tflint" = "latest"
 "brew:tmux" = "latest"
 "brew:tobi/try/try" = "latest"

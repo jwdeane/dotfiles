@@ -6,11 +6,44 @@
 [bootstrap.packages]
 "brew:tailscale" = "latest"
 
+[dotfiles]
+"~/Library/LaunchAgents/com.dotfiles.service-watchdog.plist" = { source = "~/.dotfiles/templates/com.dotfiles.service-watchdog.plist", mode = "template" }
+
 # Keep the system daemon on the formula's version: `tailscaled install-system-daemon`
 # copies the binary to /usr/local/bin, so a `brew:tailscale` upgrade leaves the
 # daemon execing the stale copy until this converges them.
 [tasks.bootstrap]
-depends_post = ["mighty:tailscaled", "mighty:pi-roam"]
+depends_post = ["mighty:tailscaled", "mighty:pi-roam", "mighty:orbstack", "mighty:watchdog"]
+
+[tasks."mighty:watchdog"]
+description = "Register the 5-minute orphan and runaway service watchdog LaunchAgent on mighty"
+run = '''
+plist="$HOME/Library/LaunchAgents/com.dotfiles.service-watchdog.plist"
+if [ ! -f "$plist" ]; then
+  echo "missing $plist; run 'mise dot apply' first" >&2
+  exit 1
+fi
+launchctl bootout "gui/$(id -u)" "$plist" >/dev/null 2>&1 || true
+launchctl bootstrap "gui/$(id -u)" "$plist"
+launchctl print "gui/$(id -u)/com.dotfiles.service-watchdog" >/dev/null
+echo "service-watchdog LaunchAgent loaded"
+'''
+
+[tasks."mighty:orbstack"]
+description = "Cap OrbStack VM memory on mighty to 6 GiB (idempotent)"
+run = '''
+if ! command -v orb >/dev/null 2>&1; then
+  echo "orb not installed; skipping"
+  exit 0
+fi
+current="$(orb config get memory_mib 2>/dev/null | tr -d '[:space:]' || true)"
+if [ "$current" = "6144" ]; then
+  echo "OrbStack memory_mib is already 6144"
+  exit 0
+fi
+orb config set memory_mib 6144
+echo "Set OrbStack memory_mib from ${current:-unset} to 6144 (restart OrbStack to apply)"
+'''
 
 [tasks."mighty:pi-roam"]
 description = "Ensure Pi Roam is installed and running on mighty"
