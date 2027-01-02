@@ -1,0 +1,132 @@
+#!/bin/bash
+set -euo pipefail
+
+# Gracefully bounce ChatGPT, Gemini, Antigravity, and Claude every other day
+# so Sparkle and Electron ShipIt apply staged updates on an always-on Mac.
+
+mode="auto"
+case "${1:-}" in
+"") ;;
+--force) mode="force" ;;
+--dry-run) mode="dry-run" ;;
+*)
+	echo "usage: ai-apps-bounce [--force|--dry-run]" >&2
+	exit 64
+	;;
+esac
+
+state_dir="$HOME/.local/state/ai-apps-bounce"
+last_run_file="$state_dir/last-run"
+log_dir="$HOME/Library/Logs"
+log_file="$log_dir/ai-apps-bounce.log"
+max_log_bytes=524288
+min_interval_sec=158400 # 44h gate under a daily 04:00 calendar schedule
+
+mkdir -p "$state_dir" "$log_dir"
+
+rotate_log() {
+	if [[ -f "$log_file" ]]; then
+		local size
+		size=$(/usr/bin/stat -f%z "$log_file" 2>/dev/null || echo 0)
+		if ((size > max_log_bytes)); then
+			local tmp
+			tmp=$(/usr/bin/mktemp "$state_dir/log.XXXXXX")
+			/usr/bin/tail -n 500 "$log_file" >"$tmp"
+			/bin/mv "$tmp" "$log_file"
+		fi
+	fi
+}
+
+log_msg() {
+	local ts
+	ts=$(/bin/date -u +"%Y-%m-%dT%H:%M:%SZ")
+	if [[ "$mode" != "dry-run" ]]; then
+		printf '%s %s\n' "$ts" "$*" >>"$log_file"
+		/usr/bin/logger -t ai-apps-bounce "$*"
+	fi
+	printf '%s %s\n' "$ts" "$*"
+}
+
+app_version() {
+	local app_path="$1"
+	/usr/bin/plutil -extract CFBundleShortVersionString raw "$app_path/Contents/Info.plist" 2>/dev/null || echo "unknown"
+}
+
+wait_for_exit() {
+	local pattern="$1"
+	local timeout_sec="$2"
+	local waited=0
+	while /usr/bin/pgrep -f "$pattern" >/dev/null 2>&1; do
+		if ((waited >= timeout_sec)); then
+			return 1
+		fi
+		/bin/sleep 1
+		waited=$((waited + 1))
+	done
+	return 0
+}
+
+updater_pattern_for() {
+	local app_name="$1"
+	case "$app_name" in
+	ChatGPT) printf 'Sparkle\.framework.*Autoupdate.*(codex|ChatGPT)|com\.openai\.codex-sparkle-updater' ;;
+	Claude) printf 'com\.anthropic\.claudefordesktop\.ShipIt|ShipIt.*claudefordesktop' ;;
+	Antigravity) printf 'com\.google\.antigravity\.ShipIt|ShipIt.*antigravity' ;;
+	*) return 1 ;;
+	esac
+}
+
+rotate_log
+
+now_epoch=$(/bin/date +%s)
+if [[ "$mode" == "auto" && -f "$last_run_file" ]]; then
+	last_epoch=$(/bin/cat "$last_run_file" 2>/dev/null || echo 0)
+	if [[ "$last_epoch" =~ ^[0-9]+$ ]]; then
+		elapsed=$((now_epoch - last_epoch))
+		if ((elapsed < min_interval_sec)); then
+			log_msg "skip: last bounce was ${elapsed}s ago (<${min_interval_sec}s)"
+			exit 0
+		fi
+	fi
+fi
+
+for app_name in ChatGPT Gemini Antigravity Claude; do
+	app_path="/Applications/${app_name}.app"
+	if [[ ! -d "$app_path" ]]; then
+		log_msg "skip: missing $app_path"
+		continue
+	fi
+	before_ver=$(app_version "$app_path")
+	main_pat="^/Applications/${app_name}\.app/Contents/MacOS/"
+
+	if [[ "$mode" == "dry-run" ]]; then
+		running="no"
+		if /usr/bin/pgrep -f "$main_pat" >/dev/null 2>&1; then
+			running="yes"
+		fi
+		log_msg "dry-run: would bounce $app_name ($before_ver, running=$running)"
+		continue
+	fi
+
+	if /usr/bin/pgrep -f "$main_pat" >/dev/null 2>&1; then
+		/usr/bin/osascript -e "tell application \"$app_name\" to quit" >/dev/null 2>&1 || true
+		if ! wait_for_exit "$main_pat" 20; then
+			log_msg "warn: $app_name did not exit within 20s; skipping relaunch swap"
+			continue
+		fi
+		updater_pat=""
+		if updater_pat=$(updater_pattern_for "$app_name"); then
+			wait_for_exit "$updater_pat" 45 || log_msg "warn: $app_name updater still active after 45s"
+		fi
+	fi
+
+	/usr/bin/open -g -a "$app_path" || true
+	after_ver=$(app_version "$app_path")
+	log_msg "bounced: $app_name ($before_ver -> $after_ver)"
+done
+
+if [[ "$mode" != "dry-run" ]]; then
+	tmp_state=$(/usr/bin/mktemp "$state_dir/last-run.XXXXXX")
+	printf '%s\n' "$now_epoch" >"$tmp_state"
+	/bin/mv "$tmp_state" "$last_run_file"
+fi

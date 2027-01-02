@@ -7,6 +7,7 @@
 "brew:tailscale" = "latest"
 
 [dotfiles]
+"~/Library/LaunchAgents/com.dotfiles.ai-apps-bounce.plist" = { source = "~/.dotfiles/templates/com.dotfiles.ai-apps-bounce.plist", mode = "template" }
 "~/Library/LaunchAgents/com.dotfiles.ai-apps-login.plist" = { source = "~/.dotfiles/templates/com.dotfiles.ai-apps-login.plist", mode = "template" }
 "~/Library/LaunchAgents/com.dotfiles.service-watchdog.plist" = { source = "~/.dotfiles/templates/com.dotfiles.service-watchdog.plist", mode = "template" }
 
@@ -14,7 +15,25 @@
 # copies the binary to /usr/local/bin, so a `brew:tailscale` upgrade leaves the
 # daemon execing the stale copy until this converges them.
 [tasks.bootstrap]
-depends_post = ["mighty:tailscaled", "mighty:pi-roam", "mighty:orbstack", "mighty:watchdog", "mighty:login-items"]
+depends_post = ["mighty:tailscaled", "mighty:pi-roam", "mighty:orbstack", "mighty:watchdog", "mighty:login-items", "mighty:ai-apps-bounce"]
+
+[tasks."mighty:ai-apps-bounce"]
+description = "Register LaunchAgent to gracefully bounce ChatGPT, Gemini, Antigravity, and Claude every other day at 04:00"
+run = '''
+plist="$HOME/Library/LaunchAgents/com.dotfiles.ai-apps-bounce.plist"
+if [ ! -f "$plist" ]; then
+  echo "missing $plist; run 'mise dot apply' first" >&2
+  exit 1
+fi
+launchctl bootout "gui/$(id -u)" "$plist" >/dev/null 2>&1 || true
+launchctl bootstrap "gui/$(id -u)" "$plist"
+launchctl print "gui/$(id -u)/com.dotfiles.ai-apps-bounce" >/dev/null
+echo "ai-apps-bounce LaunchAgent loaded"
+'''
+
+[tasks."mighty:bounce-ai-apps"]
+description = "Gracefully bounce ChatGPT, Gemini, Antigravity, and Claude now to apply staged updates"
+run = '"$HOME/.local/bin/ai-apps-bounce" --force'
 
 [tasks."mighty:login-items"]
 description = "Register LaunchAgent to start ChatGPT, Gemini, Antigravity, and Claude at GUI login on mighty"

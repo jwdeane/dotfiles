@@ -3,12 +3,12 @@ import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtin
 
 local shfmt_step = (Builtins.shfmt) {
   match_any = null
-  glob = List("install.sh", "scripts/*.sh", "home/.local/bin/op-lab", "home/.local/bin/service-watchdog", "home/.local/bin/ai-apps-login")
+  glob = List("install.sh", "scripts/*.sh", "home/.local/bin/op-lab", "home/.local/bin/service-watchdog", "home/.local/bin/ai-apps-login", "home/.local/bin/ai-apps-bounce")
 }
 
 local shellcheck_step = (Builtins.shellcheck) {
   match_any = null
-  glob = List("install.sh", "scripts/*.sh", "home/.local/bin/op-lab", "home/.local/bin/service-watchdog", "home/.local/bin/ai-apps-login")
+  glob = List("install.sh", "scripts/*.sh", "home/.local/bin/op-lab", "home/.local/bin/service-watchdog", "home/.local/bin/ai-apps-login", "home/.local/bin/ai-apps-bounce")
 }
 
 local gitleaks_staged = (Builtins.gitleaks) {
