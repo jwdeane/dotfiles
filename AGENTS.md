@@ -26,7 +26,7 @@ shellcheck install.sh scripts/*.sh
 
 ## Deployment
 
-When asked to land or commit a change, validate it, commit and push to `origin/main`, then deploy — without waiting for a separate request, unless told not to push or deploy. Report the applied commit or failure for each machine.
+When asked to make a dotfiles change, validate it, commit and push to `origin/main`, then deploy — without waiting for a separate request, unless told to leave it uncommitted or not to push or deploy. Report the applied commit or failure for each machine.
 
 - There is no `dot:deploy` task. On each machine, deploy from `~/.dotfiles` with `git pull --ff-only && mise dot apply --prune` (what `mise run dot:apply` runs); run `mise bootstrap` only when packages, tools, or services must change.
 - This machine deploys directly. For other machines: find them with `rex hosts list --json`, confirm the target with `rex -S <host> whoami --json`, then run that command in a dedicated session (`rex -S <host> new dotfiles-deploy --json`), verify the commit and `mise dot status` output, and kill the session afterward. Hosts missing from `rex hosts list` are offline — skip them and say so.
